@@ -44,6 +44,10 @@ services:
       - .env
     environment:
       - NODE_ENV=production
+      - DB_HOST=${DB_HOST:-postgres}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-wa_secure_db_pass_2026}
+      - DB_NAME=${DB_NAME:-whatsapp_automation}
       # SESSION_IDLE_TIMEOUT_MS: hibernate idle Chromium sessions after this
       # many milliseconds of inactivity (no messages + no open dashboard tab).
       # Chrome is silently restarted when the user next opens the dashboard
