@@ -61,6 +61,9 @@ function createApp() {
     if (process.env.FORCE_HTTPS === 'true') {
         app.use((req, res, next) => {
             if (req.secure || req.get('X-Forwarded-Proto') === 'https') return next();
+            const host = req.get('host') || '';
+            const hostname = host.split(':')[0];
+            if (/^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname === 'localhost') return next();
             if (req.method !== 'GET' && req.method !== 'HEAD') {
                 return res.status(403).json({ success: false, error: 'HTTPS is required.' });
             }
