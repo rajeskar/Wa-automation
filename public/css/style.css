@@ -245,6 +245,21 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.015em; }
     color: #FFFDF6;
     box-shadow: var(--shadow-green);
     flex-shrink: 0;
+    overflow: hidden;
+}
+
+.logo-icon.has-custom-logo {
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.brand-logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+    display: block;
 }
 
 .logo-icon svg { width: 21px; height: 21px; }

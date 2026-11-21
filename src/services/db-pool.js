@@ -11,6 +11,7 @@
  *   - Graceful pool shutdown.
  */
 
+require('dotenv').config();
 const { Pool, types } = require('pg');
 const { AsyncLocalStorage } = require('async_hooks');
 const txStorage = new AsyncLocalStorage();

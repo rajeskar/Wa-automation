@@ -269,6 +269,10 @@ app.get('/health', (req, res) => {
         });
     });
 
+    // ─── Branding routes (public, unauthenticated for visitors) ──
+    const brandingRoutes = require('../routes/branding');
+    app.use('/api/branding', brandingRoutes);
+
     // ─── Auth routes (public) ───────────────────────────────────
     app.use('/api/auth', authRoutes);
 

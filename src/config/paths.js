@@ -40,6 +40,7 @@ const AUTH_ROOT   = path.join(PERSIST_ROOT, '.wwebjs_auth');
 const CACHE_ROOT  = path.join(PERSIST_ROOT, '.wwebjs_cache');
 const PRODUCT_UPLOADS_DIR = path.join(DATA_DIR, 'product_images');
 const OUTREACH_UPLOADS_DIR = path.join(DATA_DIR, 'outreach_media');
+const BRANDING_UPLOADS_DIR = path.join(DATA_DIR, 'branding');
 
 /**
  * In production, refuse to start if the persistence root either doesn't
@@ -75,5 +76,6 @@ module.exports = {
     CACHE_ROOT,
     PRODUCT_UPLOADS_DIR,
     OUTREACH_UPLOADS_DIR,
+    BRANDING_UPLOADS_DIR,
     assertPersistRootWritable,
 };

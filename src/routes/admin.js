@@ -1,14 +1,36 @@
 const express = require('express');
 const router = express.Router();
+const multer = require('multer');
 
 const {
     listUsers, getUserById, updateUser, deleteUserCascade,
-    getUserStats, getPlatformStats, countOrphanedRows
+    getUserStats, getPlatformStats, countOrphanedRows,
+    getSystemSettings, setSystemSetting
 } = require('../services/database');
 const { getStatus, destroyClientForUser } = require('../services/whatsapp-client');
 const { revokeAllSessionsForUser } = require('../config/auth');
 const { requireId, optionalString, clampInt, requireEnum, LIMITS } = require('../utils/validate');
 const { asyncHandler } = require('../utils/errors');
+const {
+    saveBrandingLogo, removeBrandingLogo, getCurrentLogoFileInfo, MAX_BRANDING_SIZE_BYTES
+} = require('../services/branding-storage');
+
+const logoUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_BRANDING_SIZE_BYTES }
+});
+
+function handleLogoUpload(req, res, next) {
+    logoUpload.single('logo')(req, res, (err) => {
+        if (err) {
+            if (err.code === 'LIMIT_FILE_SIZE') {
+                return res.status(400).json({ success: false, error: 'Logo image exceeds maximum allowed limit of 2 MB.' });
+            }
+            return res.status(400).json({ success: false, error: err.message || 'Logo upload failed' });
+        }
+        next();
+    });
+}
 
 function publicUser(u) {
     if (!u) return null;
@@ -59,13 +81,13 @@ router.patch('/users/:id', asyncHandler(async (req, res) => {
     const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
     const { status, plan, message_limit, rule_limit, role, business_name, owner_name } = body;
 
-    if (status !== undefined)  fields.status = requireEnum(status, ['active', 'suspended', 'pending', 'rejected'], 'status');
-    if (role !== undefined)    fields.role = requireEnum(role, ['admin', 'user'], 'role');
-    if (plan !== undefined)    fields.plan = optionalString(plan, 'plan', 40);
+    if (status !== undefined) fields.status = requireEnum(status, ['active', 'suspended', 'pending', 'rejected'], 'status');
+    if (role !== undefined) fields.role = requireEnum(role, ['admin', 'user'], 'role');
+    if (plan !== undefined) fields.plan = optionalString(plan, 'plan', 40);
     if (message_limit !== undefined) fields.message_limit = clampInt(message_limit, { min: 0, max: 100000000, fallback: 0 });
-    if (rule_limit !== undefined)    fields.rule_limit = clampInt(rule_limit, { min: 0, max: 100000, fallback: 0 });
+    if (rule_limit !== undefined) fields.rule_limit = clampInt(rule_limit, { min: 0, max: 100000, fallback: 0 });
     if (business_name !== undefined) fields.business_name = optionalString(business_name, 'business_name', LIMITS.CONTACT_NAME);
-    if (owner_name !== undefined)    fields.owner_name = optionalString(owner_name, 'owner_name', LIMITS.CONTACT_NAME);
+    if (owner_name !== undefined) fields.owner_name = optionalString(owner_name, 'owner_name', LIMITS.CONTACT_NAME);
     if (body.wa_enabled !== undefined) fields.wa_enabled = body.wa_enabled ? 1 : 0;
 
     const updated = await updateUser(id, fields);
@@ -150,6 +172,62 @@ router.delete('/users/:id', asyncHandler(async (req, res) => {
     }
 
     res.json({ success: true });
+}));
+
+// ─── Branding Settings ───────────────────────────────────────
+router.get('/branding', asyncHandler(async (req, res) => {
+    const settings = await getSystemSettings();
+    const logoInfo = getCurrentLogoFileInfo();
+    res.json({
+        success: true,
+        data: {
+            app_title: settings.app_title || 'WA Automation',
+            logo_url: logoInfo ? settings.logo_url : '',
+            has_custom_logo: Boolean(logoInfo && settings.logo_url)
+        }
+    });
+}));
+
+router.post('/branding', handleLogoUpload, asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    let currentSettings = await getSystemSettings();
+
+    // 1. Update App Title if provided
+    if (typeof body.app_title === 'string') {
+        const cleanedTitle = body.app_title.trim();
+        if (cleanedTitle.length === 0) {
+            return res.status(400).json({ success: false, error: 'App title cannot be empty.' });
+        }
+        if (cleanedTitle.length > 100) {
+            return res.status(400).json({ success: false, error: 'App title must be 100 characters or fewer.' });
+        }
+        await setSystemSetting('app_title', cleanedTitle);
+        currentSettings.app_title = cleanedTitle;
+    }
+
+    // 2. Handle Logo Reset
+    if (body.reset_logo === 'true' || body.reset_logo === true) {
+        removeBrandingLogo();
+        await setSystemSetting('logo_url', '');
+        currentSettings.logo_url = '';
+    }
+
+    // 3. Handle New Logo Upload
+    if (req.file && req.file.buffer) {
+        const saved = await saveBrandingLogo(req.file.buffer);
+        await setSystemSetting('logo_url', saved.url);
+        currentSettings.logo_url = saved.url;
+    }
+
+    const logoInfo = getCurrentLogoFileInfo();
+    res.json({
+        success: true,
+        data: {
+            app_title: currentSettings.app_title,
+            logo_url: logoInfo ? currentSettings.logo_url : '',
+            has_custom_logo: Boolean(logoInfo && currentSettings.logo_url)
+        }
+    });
 }));
 
 module.exports = router;

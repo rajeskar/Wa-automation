@@ -132,8 +132,21 @@ img, svg { display: block; }
     background: var(--grad-primary);
     display: flex; align-items: center; justify-content: center;
     color: #fff; box-shadow: 0 6px 16px rgba(20,120,76,.4);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.brand-mark.has-custom-logo {
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
 }
 .brand-mark .icon { width: 20px; height: 20px; }
+.brand-logo-img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+    display: block;
+}
 .nav-links { display: flex; align-items: center; gap: 30px; }
 .nav-links a:not(.btn) { color: var(--text-on-dark-muted); font-weight: 600; font-size: .92rem; transition: color .15s ease; }
 .nav-links a:not(.btn):hover { color: #fff; }
@@ -875,6 +888,236 @@ img, svg { display: block; }
 
 .admin-empty { padding: 60px 20px; text-align: center; color: var(--text-secondary); }
 .admin-empty .icon { width: 40px; height: 40px; color: var(--green-300); margin: 0 auto 12px; }
+
+/* ── Branding & White-Label Card ────────────────────────── */
+.branding-grid {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 28px;
+    padding: 24px 28px;
+    align-items: start;
+}
+@media (max-width: 900px) {
+    .branding-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 18px 20px;
+    }
+}
+.branding-form-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.branding-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.branding-field label {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.branding-field label .icon {
+    width: 15px;
+    height: 15px;
+    color: var(--green-600);
+}
+.branding-field input[type="text"] {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1.5px solid var(--border-color);
+    border-radius: 10px;
+    font-size: 0.92rem;
+    font-family: inherit;
+    background: var(--cream-subtle);
+    color: var(--text-primary);
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+.branding-field input[type="text"]:focus {
+    outline: none;
+    border-color: var(--green-500);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(27, 148, 87, 0.14);
+}
+.branding-field small {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+}
+
+/* Upload Dropzone */
+.branding-dropzone {
+    border: 2px dashed var(--border-color);
+    border-radius: 12px;
+    padding: 24px 20px;
+    text-align: center;
+    background: var(--cream-subtle);
+    cursor: pointer;
+    transition: border-color 0.2s, background-color 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+.branding-dropzone:hover, .branding-dropzone.dragover {
+    border-color: var(--green-500);
+    background: var(--green-050);
+}
+.branding-dropzone-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--green-100);
+    color: var(--green-700);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(27, 148, 87, 0.15);
+}
+.branding-dropzone-icon .icon {
+    width: 22px;
+    height: 22px;
+}
+.branding-dropzone-text {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.branding-dropzone-sub {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+.branding-file-badge {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: #fff;
+    border: 1px solid var(--green-300);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--green-800);
+}
+.branding-file-badge .icon {
+    width: 14px;
+    height: 14px;
+    color: var(--green-600);
+}
+
+/* Preview Card */
+.branding-preview-card {
+    background: var(--cream-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 22px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    box-shadow: var(--shadow-soft);
+}
+.branding-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.branding-preview-title-badge {
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+.branding-status-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 100px;
+    background: var(--green-100);
+    color: var(--green-800);
+    border: 1px solid var(--green-300);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.branding-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green-500);
+}
+.branding-preview-box {
+    background: #fff;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 2px 8px rgba(20, 45, 32, 0.04);
+}
+.branding-preview-logo-wrap {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--grad-primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(20, 120, 76, 0.28);
+}
+.branding-preview-logo-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: inherit;
+}
+.branding-preview-logo-wrap .icon {
+    width: 24px;
+    height: 24px;
+}
+.branding-preview-info {
+    min-width: 0;
+    flex: 1;
+}
+.branding-preview-name {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.branding-preview-sub {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    margin-top: 3px;
+    font-weight: 500;
+}
+.branding-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 4px;
+}
+.branding-actions-row .btn-primary {
+    padding: 10px 20px;
+    font-size: 0.88rem;
+}
+.branding-actions-row .btn-tiny {
+    padding: 10px 14px;
+    font-size: 0.84rem;
+}
 
 /* Modal shared with limit editor */
 .modal-backdrop {

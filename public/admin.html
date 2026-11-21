@@ -6,7 +6,431 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin — WA Automation</title>
     <meta name="theme-color" content="#0A3325">
-    <link rel="stylesheet" href="css/landing.css?v=20261020_wa1">
+    <link rel="icon" type="image/png" href="/api/branding/logo">
+    <link rel="stylesheet" href="css/landing.css?v=20261120_v7">
+    <style>
+        /* ── System Branding & White-Label Card ── */
+        .branding-section-panel {
+            background: #FFFDF6;
+            border: 1px solid #E5DEC9;
+            border-radius: 18px;
+            box-shadow: 0 1px 2px rgba(20, 40, 30, .05), 0 8px 24px rgba(20, 45, 32, .06);
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+
+        .branding-section-head {
+            padding: 18px 24px;
+            border-bottom: 1px solid #E5DEC9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            background: #FFFDF6;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.15s ease;
+        }
+
+        .branding-section-head:hover {
+            background: #FAF6EB;
+        }
+
+        .branding-section-panel.collapsed .branding-section-head {
+            border-bottom: none;
+        }
+
+        .branding-section-panel.collapsed .branding-grid {
+            display: none !important;
+        }
+
+        .branding-toggle-btn {
+            background: #F1ECE0;
+            border: 1px solid #D9D1BA;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #0E4A34;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .branding-toggle-btn:hover {
+            background: #E5DEC9;
+        }
+
+        .branding-toggle-btn .icon {
+            width: 18px;
+            height: 18px;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .branding-section-panel.collapsed .branding-toggle-btn .icon {
+            transform: rotate(-90deg);
+        }
+
+        .branding-spec-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: #E8F4EC;
+            color: #14784C;
+            border: 1px solid #A2DCB8;
+            border-radius: 100px;
+            padding: 2px 8px;
+            margin-left: auto;
+        }
+
+        .branding-section-head h2 {
+            margin: 0;
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: #07281D;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .branding-section-head h2 .icon {
+            color: #14784C;
+            width: 20px;
+            height: 20px;
+        }
+
+        .branding-grid {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 32px;
+            padding: 26px 28px;
+            align-items: start;
+            background: #FFFDF6;
+        }
+
+        @media (max-width: 960px) {
+            .branding-grid {
+                grid-template-columns: 1fr;
+                gap: 24px;
+                padding: 20px;
+            }
+        }
+
+        .branding-form-col {
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        .branding-field {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .branding-field label {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #1E2B24;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .branding-field label .icon {
+            width: 16px;
+            height: 16px;
+            color: #14784C;
+        }
+
+        .branding-field input[type="text"] {
+            width: 100%;
+            height: 46px;
+            padding: 0 16px;
+            border: 1.5px solid #E5DEC9;
+            border-radius: 10px;
+            font-size: 0.94rem;
+            font-family: inherit;
+            background: #F8F5EC;
+            color: #1E2B24;
+            transition: all 0.15s ease;
+            box-sizing: border-box;
+        }
+
+        .branding-field input[type="text"]:focus {
+            outline: none;
+            border-color: #1B9457;
+            background: #FFFFFF;
+            box-shadow: 0 0 0 3px rgba(27, 148, 87, 0.15);
+        }
+
+        .branding-field small {
+            font-size: 0.78rem;
+            color: #7B8378;
+            line-height: 1.4;
+            margin: 0;
+        }
+
+        /* Dropzone */
+        .branding-dropzone {
+            border: 2px dashed #D9D1BA;
+            border-radius: 14px;
+            padding: 28px 20px;
+            text-align: center;
+            background: #FAF8F2;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            position: relative;
+        }
+
+        .branding-dropzone:hover,
+        .branding-dropzone.dragover {
+            border-color: #1B9457;
+            background: #EDF6EE;
+        }
+
+        .branding-dropzone-icon-circle {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: #DDF0E2;
+            color: #14784C;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .branding-dropzone-icon-circle .icon {
+            width: 24px;
+            height: 24px;
+        }
+
+        .branding-dropzone-prompt {
+            font-size: 0.94rem;
+            font-weight: 700;
+            color: #1E2B24;
+        }
+
+        .branding-dropzone-sub {
+            font-size: 0.78rem;
+            color: #7B8378;
+        }
+
+        .branding-file-badge {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 16px;
+            background: #FFFFFF;
+            border: 1px solid #6ED09A;
+            border-radius: 20px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #0E4A34;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .branding-file-badge .icon {
+            width: 16px;
+            height: 16px;
+            color: #1B9457;
+        }
+
+        .branding-file-hidden {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            position: absolute !important;
+            pointer-events: none !important;
+        }
+
+        /* Preview Column */
+        .branding-preview-col {
+            background: #F6F2E7;
+            border: 1px solid #E5DEC9;
+            border-radius: 14px;
+            padding: 24px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+        }
+
+        .branding-preview-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .branding-preview-tag {
+            font-size: 0.74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #7B8378;
+        }
+
+        .branding-live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #DDF0E2;
+            border: 1px solid #6ED09A;
+            color: #0E4A34;
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 100px;
+        }
+
+        .branding-live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #1B9457;
+        }
+
+        .branding-mock-card {
+            background: #FFFFFF;
+            border: 1px solid #E5DEC9;
+            border-radius: 12px;
+            padding: 18px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 4px 12px rgba(20, 45, 32, 0.05);
+        }
+
+        .branding-mock-logo {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #128C4B 0%, #1FA463 55%, #35BC77 100%);
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(20, 120, 76, 0.28);
+        }
+
+        .branding-mock-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: inherit;
+        }
+
+        .branding-mock-logo img:not([src]),
+        .branding-mock-logo img[src=""] {
+            display: none !important;
+        }
+
+        .branding-mock-logo .icon {
+            width: 26px;
+            height: 26px;
+        }
+
+        .branding-mock-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .branding-mock-title {
+            font-size: 1.18rem;
+            font-weight: 800;
+            color: #07281D;
+            line-height: 1.2;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .branding-mock-desc {
+            font-size: 0.78rem;
+            color: #7B8378;
+            margin-top: 3px;
+            font-weight: 500;
+        }
+
+        .branding-preview-note {
+            font-size: 0.78rem;
+            color: #7B8378;
+            line-height: 1.4;
+            margin: 0;
+        }
+
+        .branding-btn-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-top: 4px;
+            flex-wrap: wrap;
+        }
+
+        .branding-btn-primary {
+            background: linear-gradient(135deg, #128C4B 0%, #1FA463 55%, #35BC77 100%) !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            border-radius: 10px !important;
+            padding: 12px 24px !important;
+            font-size: 0.92rem !important;
+            font-weight: 700 !important;
+            cursor: pointer !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            box-shadow: 0 4px 14px rgba(20, 120, 76, 0.35) !important;
+            transition: all 0.15s ease !important;
+        }
+
+        .branding-btn-primary:hover {
+            background: linear-gradient(135deg, #0F7A41 0%, #189256 55%, #2BAA6B 100%) !important;
+            transform: translateY(-1px) !important;
+            box-shadow: 0 6px 18px rgba(20, 120, 76, 0.45) !important;
+        }
+
+        .branding-btn-primary .icon {
+            width: 17px;
+            height: 17px;
+        }
+
+        .branding-btn-reset {
+            background: #FAF8F2 !important;
+            color: #A6402A !important;
+            border: 1px solid #F5C6BA !important;
+            border-radius: 10px !important;
+            padding: 11px 18px !important;
+            font-size: 0.88rem !important;
+            font-weight: 600 !important;
+            cursor: pointer !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 7px !important;
+            transition: all 0.15s ease !important;
+        }
+
+        .branding-btn-reset:hover {
+            background: #FBEAE5 !important;
+            border-color: #F0A898 !important;
+        }
+
+        .branding-btn-reset .icon {
+            width: 15px;
+            height: 15px;
+        }
+    </style>
+    <script src="js/branding.js?v=20261120_v5"></script>
 </head>
 
 <body>
@@ -14,8 +438,9 @@
     <div class="admin-shell">
         <header class="admin-topbar">
             <span class="brand">
-                <span class="brand-mark"><span data-icon="message-circle" aria-hidden="true"></span></span>
-                <span>WA Automation</span>
+                <span class="brand-mark" data-brand-logo><span data-icon="message-circle"
+                        aria-hidden="true"></span></span>
+                <span data-brand-title>WA Automation</span>
                 <span class="admin-badge"><span data-icon="crown" aria-hidden="true"></span> Admin</span>
             </span>
             <div class="admin-topbar-actions">
@@ -39,6 +464,90 @@
                         approval.</span>
                 </div>
                 <button class="btn btn-warning-sm" id="viewPendingBtn" type="button">Review Pending Requests</button>
+            </div>
+
+            <!-- ── White-Label & System Branding Panel ── -->
+            <div class="branding-section-panel" id="brandingPanel">
+                <div class="branding-section-head" id="brandingToggleHead" role="button" aria-expanded="true" aria-controls="brandingGrid" title="Click to collapse / expand">
+                    <h2><span data-icon="palette" aria-hidden="true"></span> System Branding &amp; White-Label</h2>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span class="branding-live-badge">
+                            <span class="branding-live-dot"></span> Active System Branding
+                        </span>
+                        <button type="button" class="branding-toggle-btn" id="brandingToggleBtn" aria-label="Toggle Branding Panel">
+                            <span data-icon="chevron-down" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="branding-grid" id="brandingGrid">
+                    <!-- Left Column: Form Controls -->
+                    <div class="branding-form-col">
+                        <div class="branding-field">
+                            <label for="brandingAppTitle">
+                                <span data-icon="type" aria-hidden="true"></span> Application &amp; Brand Name
+                            </label>
+                            <input type="text" id="brandingAppTitle" placeholder="e.g. WA Automation" maxlength="100">
+                            <small>This name updates the website title, sidebar logo, and branding across all
+                                pages.</small>
+                        </div>
+
+                        <div class="branding-field">
+                            <label>
+                                <span data-icon="image" aria-hidden="true"></span> Upload Brand Logo
+                                <span class="branding-spec-pill">Ratio: 1:1 Square</span>
+                            </label>
+                            <div class="branding-dropzone" id="brandingDropzone">
+                                <div class="branding-dropzone-icon-circle">
+                                    <span data-icon="upload-cloud" aria-hidden="true"></span>
+                                </div>
+                                <div class="branding-dropzone-prompt">Click or drag &amp; drop your logo here</div>
+                                <div class="branding-dropzone-sub">
+                                    <strong>Recommended:</strong> 1:1 Square (e.g. 512×512 px) • PNG, SVG, WebP, JPG • Max: 2 MB
+                                </div>
+                                <div class="branding-file-badge" id="brandingFileBadge">
+                                    <span data-icon="file-check" aria-hidden="true"></span>
+                                    <span id="brandingFileName">logo.png</span>
+                                </div>
+                                <input type="file" id="brandingLogoFile" class="branding-file-hidden"
+                                    accept="image/png,image/jpeg,image/webp,image/svg+xml">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Live Preview & Actions -->
+                    <div class="branding-preview-col">
+                        <div class="branding-preview-top">
+                            <span class="branding-preview-tag">Live Platform Preview</span>
+                            <span class="branding-live-badge">
+                                <span class="branding-live-dot"></span> Live
+                            </span>
+                        </div>
+
+                        <div class="branding-mock-card">
+                            <div class="branding-mock-logo" id="brandingPreviewLogoBox">
+                                <img id="brandingPreviewImg" alt="" style="display:none;">
+                                <span id="brandingDefaultIcon" data-icon="message-circle" aria-hidden="true"></span>
+                            </div>
+                            <div class="branding-mock-info">
+                                <div class="branding-mock-title" id="brandingPreviewTitle">WA Automation</div>
+                                <div class="branding-mock-desc">Main Navigation &amp; Dashboard</div>
+                            </div>
+                        </div>
+
+                        <p class="branding-preview-note">Changes will reflect instantly across all visitor and user
+                            sessions without requiring code changes.</p>
+
+                        <div class="branding-btn-row">
+                            <button type="button" class="branding-btn-primary" id="saveBrandingBtn">
+                                <span data-icon="save" aria-hidden="true"></span> Save Branding
+                            </button>
+                            <button type="button" class="branding-btn-reset" id="resetBrandingLogoBtn"
+                                title="Restore default system logo">
+                                <span data-icon="rotate-ccw" aria-hidden="true"></span> Reset Logo
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="admin-panel">
@@ -138,8 +647,8 @@
 
     <div class="toast-host" id="toastHost"></div>
 
-    <script src="js/icons.js?v=20260919_1"></script>
-    <script src="js/admin.js?v=20260919_1"></script>
+    <script src="js/icons.js?v=20261120_v6"></script>
+    <script src="js/admin.js?v=20261120_v6"></script>
 </body>
 
 </html>

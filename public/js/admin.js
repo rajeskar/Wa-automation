@@ -35,7 +35,109 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!ok) return;
 
     initFilterBar();
-    await Promise.all([loadPlatformStats(), loadUsers()]);
+    await Promise.all([loadPlatformStats(), loadUsers(), loadBrandingSettings()]);
+    if (typeof hydrateIcons === 'function') hydrateIcons();
+
+    const titleInput = document.getElementById('brandingAppTitle');
+    if (titleInput) {
+        titleInput.addEventListener('input', (e) => {
+            const previewTitle = document.getElementById('brandingPreviewTitle');
+            if (previewTitle) previewTitle.textContent = e.target.value.trim() || 'WA Automation';
+        });
+    }
+
+    const dropzone = document.getElementById('brandingDropzone');
+    const fileInput = document.getElementById('brandingLogoFile');
+    const fileBadge = document.getElementById('brandingFileBadge');
+    const fileName = document.getElementById('brandingFileName');
+
+    function applySelectedFile(file) {
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+            showToast('Logo file size must be less than 2 MB', 'error');
+            if (fileInput) fileInput.value = '';
+            if (fileBadge) fileBadge.style.display = 'none';
+            return;
+        }
+        if (fileName) fileName.textContent = file.name;
+        if (fileBadge) fileBadge.style.display = 'inline-flex';
+
+        const reader = new FileReader();
+        reader.onload = (loadEvt) => {
+            updateBrandingPreview(titleInput ? titleInput.value : '', loadEvt.target.result, true);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    if (dropzone && fileInput) {
+        dropzone.addEventListener('click', (e) => {
+            if (e.target !== fileInput) fileInput.click();
+        });
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('dragover');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                fileInput.files = e.dataTransfer.files;
+                applySelectedFile(e.dataTransfer.files[0]);
+            }
+        });
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (file) applySelectedFile(file);
+        });
+    }
+
+    const saveBrandingBtn = document.getElementById('saveBrandingBtn');
+    if (saveBrandingBtn) {
+        saveBrandingBtn.addEventListener('click', handleSaveBranding);
+    }
+
+    const resetBrandingBtn = document.getElementById('resetBrandingLogoBtn');
+    if (resetBrandingBtn) {
+        resetBrandingBtn.addEventListener('click', handleResetLogo);
+    }
+
+    // ─── Collapsible System Branding Panel ───────────────────
+    const brandingPanel = document.getElementById('brandingPanel');
+    const brandingToggleHead = document.getElementById('brandingToggleHead');
+    const brandingToggleBtn = document.getElementById('brandingToggleBtn');
+
+    function toggleBrandingPanel() {
+        if (!brandingPanel) return;
+        const isCollapsed = brandingPanel.classList.toggle('collapsed');
+        if (brandingToggleHead) {
+            brandingToggleHead.setAttribute('aria-expanded', !isCollapsed);
+        }
+        try {
+            localStorage.setItem('wa_branding_panel_collapsed', isCollapsed ? '1' : '0');
+        } catch (_) {}
+    }
+
+    if (brandingToggleHead) {
+        brandingToggleHead.addEventListener('click', toggleBrandingPanel);
+    }
+    if (brandingToggleBtn) {
+        brandingToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleBrandingPanel();
+        });
+    }
+
+    try {
+        if (localStorage.getItem('wa_branding_panel_collapsed') === '1') {
+            if (brandingPanel) {
+                brandingPanel.classList.add('collapsed');
+                if (brandingToggleHead) brandingToggleHead.setAttribute('aria-expanded', 'false');
+            }
+        }
+    } catch (_) {}
 
     document.getElementById('userSearch').addEventListener('input', renderUsers);
     document.getElementById('logoutBtn').addEventListener('click', logout);
@@ -159,7 +261,12 @@ async function logout() {
 
 // ─── API helper ───────────────────────────────────────────────
 async function api(path, options = {}) {
-    let headers = { 'Content-Type': 'application/json', ...options.headers };
+    let headers = { ...options.headers };
+    if (!(options.body instanceof FormData)) {
+        if (!headers['Content-Type']) {
+            headers['Content-Type'] = 'application/json';
+        }
+    }
     if (CURRENT_ACCESS_TOKEN) {
         headers['Authorization'] = `Bearer ${CURRENT_ACCESS_TOKEN}`;
     }
@@ -469,4 +576,117 @@ function showToast(message, type = 'success') {
     el.innerHTML = `${Icon(iconName)}<span>${escapeHtml(message)}</span>`;
     host.appendChild(el);
     setTimeout(() => el.remove(), 3800);
+}
+
+// ─── Branding & White-Label ──────────────────────────────────
+let CURRENT_BRANDING = { app_title: 'WA Automation', logo_url: '', has_custom_logo: false };
+
+async function loadBrandingSettings() {
+    try {
+        const data = await api('/api/admin/branding');
+        CURRENT_BRANDING = data;
+        const titleInput = document.getElementById('brandingAppTitle');
+        if (titleInput) titleInput.value = data.app_title || '';
+        updateBrandingPreview(data.app_title, data.logo_url, data.has_custom_logo);
+    } catch (e) {
+        console.warn('[Branding] Load error:', e.message);
+    }
+}
+
+function updateBrandingPreview(title, logoUrl, hasCustomLogo) {
+    const previewTitle = document.getElementById('brandingPreviewTitle');
+    const previewImg = document.getElementById('brandingPreviewImg');
+    const defaultIcon = document.getElementById('brandingDefaultIcon');
+
+    if (previewTitle) previewTitle.textContent = title || 'WA Automation';
+
+    if (hasCustomLogo && logoUrl) {
+        if (previewImg) {
+            previewImg.src = logoUrl;
+            previewImg.style.display = 'block';
+        }
+        if (defaultIcon) defaultIcon.style.display = 'none';
+    } else {
+        if (previewImg) {
+            previewImg.removeAttribute('src');
+            previewImg.style.display = 'none';
+        }
+        if (defaultIcon) defaultIcon.style.display = '';
+    }
+}
+
+async function handleSaveBranding() {
+    const saveBtn = document.getElementById('saveBrandingBtn');
+    const titleInput = document.getElementById('brandingAppTitle');
+    const fileInput = document.getElementById('brandingLogoFile');
+
+    const appTitle = titleInput ? titleInput.value.trim() : '';
+    if (!appTitle) {
+        showToast('Brand name cannot be empty', 'error');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('app_title', appTitle);
+
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+        const file = fileInput.files[0];
+        if (file.size > 2 * 1024 * 1024) {
+            showToast('Logo file size must be less than 2 MB', 'error');
+            return;
+        }
+        formData.append('logo', file);
+    }
+
+    try {
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+        }
+        const updated = await api('/api/admin/branding', {
+            method: 'POST',
+            body: formData
+        });
+        CURRENT_BRANDING = updated;
+        updateBrandingPreview(updated.app_title, updated.logo_url, updated.has_custom_logo);
+        if (fileInput) fileInput.value = '';
+        const fileBadge = document.getElementById('brandingFileBadge');
+        if (fileBadge) fileBadge.style.display = 'none';
+        if (typeof window.notifyBrandingUpdated === 'function') {
+            window.notifyBrandingUpdated(updated);
+        }
+        showToast('Branding updated successfully', 'success');
+    } catch (err) {
+        showToast(err.message || 'Failed to update branding', 'error');
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = `<span data-icon="save" aria-hidden="true"></span> Save Branding`;
+            if (typeof hydrateIcons === 'function') hydrateIcons(saveBtn);
+        }
+    }
+}
+
+async function handleResetLogo() {
+    if (!confirm('Reset the custom logo back to default?')) return;
+    try {
+        const formData = new FormData();
+        formData.append('reset_logo', 'true');
+        const updated = await api('/api/admin/branding', {
+            method: 'POST',
+            body: formData
+        });
+        CURRENT_BRANDING = updated;
+        const fileInput = document.getElementById('brandingLogoFile');
+        if (fileInput) fileInput.value = '';
+        const fileBadge = document.getElementById('brandingFileBadge');
+        if (fileBadge) fileBadge.style.display = 'none';
+        updateBrandingPreview(updated.app_title, '', false);
+        if (typeof window.notifyBrandingUpdated === 'function') {
+            window.notifyBrandingUpdated(updated);
+        }
+        showToast('Logo reset to default', 'success');
+    } catch (err) {
+        showToast(err.message || 'Failed to reset logo', 'error');
+    }
 }

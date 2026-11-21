@@ -1401,7 +1401,51 @@ async function getDashboardStats(userId) {
     };
 }
 
+// ─── System-wide settings (White-label Branding) ─────────────
+
+async function getSystemSettings() {
+    try {
+        const rows = await queryAll('SELECT key, value FROM system_settings');
+        const settings = {
+            app_title: 'WA Automation',
+            logo_url: ''
+        };
+        for (const row of rows) {
+            settings[row.key] = row.value;
+        }
+        return settings;
+    } catch (e) {
+        return {
+            app_title: 'WA Automation',
+            logo_url: ''
+        };
+    }
+}
+
+async function getSystemSetting(key, fallback = '') {
+    try {
+        const row = await queryGet('SELECT value FROM system_settings WHERE key = $1', [key]);
+        return row ? row.value : fallback;
+    } catch (e) {
+        return fallback;
+    }
+}
+
+async function setSystemSetting(key, value) {
+    await runSql(
+        `INSERT INTO system_settings (key, value, updated_at)
+         VALUES ($1, $2, CURRENT_TIMESTAMP)
+         ON CONFLICT (key) DO UPDATE
+         SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP`,
+        [key, String(value)]
+    );
+    return value;
+}
+
 module.exports = {
+    getSystemSettings,
+    getSystemSetting,
+    setSystemSetting,
     initDatabase,
     closeDatabase,
     getDb,
