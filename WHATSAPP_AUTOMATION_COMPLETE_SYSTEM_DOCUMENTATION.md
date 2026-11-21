@@ -25,7 +25,7 @@
 16. [Scheduled Messages](#16-scheduled-messages)
 17. [Bulk Outreach Campaigns](#17-bulk-outreach-campaigns)
 18. [Appointment Booking System](#18-appointment-booking-system)
-19. [Google Calendar Integration](#19-google-calendar-integration)
+19. [Google Calendar  (comming soon ) Integration](#19-google-calendar-integration)
 20. [Contact Management](#20-contact-management)
 21. [Message Logging](#21-message-logging)
 22. [Settings System](#22-settings-system)
@@ -58,7 +58,7 @@ WhatsApp Automation is a **multi-tenant SaaS-style Node.js application** that le
 - **Send messages in bulk** (outreach campaigns) to a chosen list of contacts, with human-like delays to reduce bot detection risk.
 - **Schedule future messages** for specific date/times, fired by a background cron every minute.
 - **Book appointments** via a conversational AI flow — the chatbot can offer real slots, and book one when the contact confirms.
-- **Sync with Google Calendar** — schedule WhatsApp messages directly from calendar events, and optionally log every sent message as a calendar record.
+- **Sync with Google Calendar  (comming soon )** — schedule WhatsApp messages directly from calendar events, and optionally log every sent message as a calendar record.
 
 Each business owner's data is **completely isolated** from every other account. There is no shared data between tenants except system-wide rate limits.
 
@@ -78,7 +78,7 @@ Each business owner's data is **completely isolated** from every other account. 
 | Scheduled Messages | Set a future date/time and a message body; the system sends it automatically |
 | Outreach Campaigns | Send a custom message to up to 25 contacts at once, with randomized delays |
 | Appointment Booking | Customers can book time slots via WhatsApp chat; the AI handles the negotiation |
-| Google Calendar | Sync sent messages as calendar events; schedule messages from calendar events |
+| Google Calendar  (comming soon ) | Sync sent messages as calendar events; schedule messages from calendar events |
 | Product Catalog | List products/services so the AI can answer pricing and catalog questions |
 | Business Profile AI | Generate a strategic sales brief from the business description and catalog |
 | Settings | Control every behavior: chatbot on/off, away mode, AI model instructions, currency |
@@ -104,7 +104,7 @@ Each business owner's data is **completely isolated** from every other account. 
 | Headless Browser | Puppeteer / Chromium | One instance per connected WhatsApp account |
 | Database | SQLite via `sql.js` | In-memory, flushed to disk with fsync |
 | AI / LLM | Google Gemini (`@google/genai`) | Models: `gemini-2.5-flash`, `2.0-flash`, `2.0-flash-lite` |
-| Google Calendar | `googleapis` | OAuth2, calendar v3 API |
+| Google Calendar  (comming soon ) | `googleapis` | OAuth2, calendar v3 API |
 | Password Hashing | `bcryptjs` | Cost factor default (bcrypt) |
 | Session Tokens | HMAC-SHA256 (custom) | No JWT library — bespoke implementation |
 | Scheduler | `node-cron` | Runs every minute |
@@ -198,7 +198,7 @@ WhatsApp -> Puppeteer/wwebjs -> client.on('message') event
     |   |-- api.js              # Main operational API (contacts, messages, CRM, etc.)
     |   |-- auth.js             # Login, signup, logout, change-password
     |   |-- admin.js            # Admin-only endpoints
-    |   |-- calendar.js         # Google Calendar OAuth + sync
+    |   |-- calendar.js         # Google Calendar  (comming soon ) OAuth + sync
     |   `-- appointments.js     # Appointment availability + CRUD
     |-- services/
     |   |-- database.js         # All database access, schema init, migrations
@@ -211,7 +211,7 @@ WhatsApp -> Puppeteer/wwebjs -> client.on('message') event
     |   |-- scheduler.js        # Cron-based scheduled message sender
     |   |-- outreach.js         # Bulk send job manager
     |   |-- availability.js     # Appointment slot generation + booking logic
-    |   `-- google-calendar.js  # Google Calendar API integration
+    |   `-- google-calendar.js  # Google Calendar  (comming soon ) API integration
     `-- utils/
         |-- validate.js         # Input validation, sanitization, LIMITS constants
         |-- errors.js           # asyncHandler wrapper, error classes
@@ -241,7 +241,7 @@ When Node.js starts the server, the following sequence runs in order:
 
 7. **`initScheduler()`** — Starts the cron job that fires every minute to send due scheduled messages.
 
-8. **Google Calendar background sync** — Starts a `setInterval` that runs `syncEventsToScheduledMessages` every 5 minutes for all connected users.
+8. **Google Calendar  (comming soon ) background sync** — Starts a `setInterval` that runs `syncEventsToScheduledMessages` every 5 minutes for all connected users.
 
 9. **`resumeExistingSessions()`** — Reads the filesystem for existing `user_<id>` auth directories. For each found, calls `initWhatsAppClient(userId)` to reconnect the WhatsApp session automatically without the user having to scan the QR again.
 
@@ -504,13 +504,13 @@ Booked appointments.
 | `status` | TEXT | `'confirmed'` or `'cancelled'` |
 | `source` | TEXT | `'chatbot'` or `'dashboard'` |
 | `notes` | TEXT | |
-| `calendar_event_id` | TEXT | Google Calendar event ID if mirrored |
+| `calendar_event_id` | TEXT | Google Calendar  (comming soon ) event ID if mirrored |
 | `created_at` | DATETIME | |
 
 ---
 
 ### Table: `google_calendar_accounts`
-OAuth tokens for each tenant's connected Google Calendar.
+OAuth tokens for each tenant's connected Google Calendar  (comming soon ).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -527,12 +527,12 @@ OAuth tokens for each tenant's connected Google Calendar.
 ---
 
 ### Table: `google_calendar_synced_events`
-Tracks which Google Calendar events have been imported as scheduled messages.
+Tracks which Google Calendar  (comming soon ) events have been imported as scheduled messages.
 
 | Column | Type | Notes |
 |---|---|---|
 | `user_id` | INTEGER | Part of composite PK |
-| `event_id` | TEXT | Google Calendar event ID |
+| `event_id` | TEXT | Google Calendar  (comming soon ) event ID |
 | `scheduled_message_id` | INTEGER | Linked scheduled_messages row |
 | `created_at` | DATETIME | |
 | PRIMARY KEY | `(user_id, event_id)` | Prevents re-import across sync ticks |
@@ -620,7 +620,7 @@ All database queries use parameterized statements via `sql.js`'s `db.prepare(sql
 
 - Cookies are `SameSite=Lax` — cross-site POST requests do not carry cookies.
 - SSE endpoint (`/api/qr-stream`) validates `Origin` header against `ALLOWED_ORIGINS` and rejects requests with `Sec-Fetch-Site: cross-site`.
-- Google Calendar OAuth callback uses an anti-CSRF state token (short-lived, in-memory, tied to `userId`).
+- Google Calendar  (comming soon ) OAuth callback uses an anti-CSRF state token (short-lived, in-memory, tied to `userId`).
 
 ### Content Security Policy
 
@@ -1029,7 +1029,7 @@ Delays are randomized between 3s and 9s to reduce bot-pattern detection.
 1. **Cancel requested** — stops the job immediately.
 2. **Account suspended** — stops remaining sends.
 3. **Monthly message limit** — stops remaining sends.
-4. **Google Calendar busy check** — skips individual send if owner is in a meeting (fail-open: if Calendar check fails, send proceeds).
+4. **Google Calendar  (comming soon ) busy check** — skips individual send if owner is in a meeting (fail-open: if Calendar check fails, send proceeds).
 5. **Phone validation** — marks individual contact failed if phone is invalid.
 
 ### Message Personalization
@@ -1068,7 +1068,7 @@ Tracked in-memory (does not survive restarts). Finished jobs are purged after 30
 1. Generates all candidate slot start/end times for the next `daysAhead` days (default 7, max 30) based on working hours configuration.
 2. Filters out slots with less than 15 minutes lead time.
 3. Queries the internal `appointments` table for already-booked confirmed slots in the range.
-4. (If Google Calendar connected) Queries Calendar's freebusy API for busy blocks.
+4. (If Google Calendar  (comming soon ) connected) Queries Calendar's freebusy API for busy blocks.
 5. Returns only slots not overlapping with booked or busy periods.
 6. Returns up to `maxResults` slots (default 8).
 
@@ -1081,15 +1081,15 @@ Tracked in-memory (does not survive restarts). Finished jobs are purged after 30
 3. **Validates the slot lands on a valid slot boundary** — must match the exact working-hours grid.
 4. Checks per-tenant appointment row cap.
 5. Pre-checks for conflicting appointments (fast path).
-6. Checks Google Calendar busy blocks.
-7. Attempts to create a Google Calendar event (best-effort — failure does not block booking).
+6. Checks Google Calendar  (comming soon ) busy blocks.
+7. Attempts to create a Google Calendar  (comming soon ) event (best-effort — failure does not block booking).
 8. Calls `createAppointment()` in the database — an **atomic INSERT** with a `UNIQUE(user_id, start_at)` constraint.
 9. If insert returned null (slot taken in race): deletes the calendar event just created and throws `SLOT_TAKEN`.
 10. Returns the saved appointment row.
 
 ### Cancellation
 
-Dashboard can cancel any appointment via `DELETE /api/appointments/:id`. Best-effort deletes the associated Google Calendar event.
+Dashboard can cancel any appointment via `DELETE /api/appointments/:id`. Best-effort deletes the associated Google Calendar  (comming soon ) event.
 
 ### Chatbot Integration
 
@@ -1097,7 +1097,7 @@ When `bookingEnabled = true`, the AI chatbot automatically gains booking capabil
 
 ---
 
-## 19. Google Calendar Integration
+## 19. Google Calendar  (comming soon ) Integration
 
 **File:** `src/services/google-calendar.js`, `src/routes/calendar.js`
 
@@ -1110,7 +1110,7 @@ Three environment variables must be set:
 
 ### OAuth2 Connect Flow
 
-1. User clicks "Connect Google Calendar" in Settings.
+1. User clicks "Connect Google Calendar  (comming soon )" in Settings.
 2. Dashboard calls `GET /api/calendar/connect` — server generates an anti-CSRF state token and returns the Google OAuth consent URL.
 3. User is redirected to Google's consent page.
 4. Google redirects back to `GET /api/calendar/oauth/callback?code=...&state=...`.
@@ -1391,7 +1391,7 @@ Base path: `/api/calendar` — all require valid session cookie.
 | `GET` | `/api/calendar/status` | Check if Calendar is configured and connected |
 | `GET` | `/api/calendar/connect` | Get the OAuth consent URL to start connection |
 | `GET` | `/api/calendar/oauth/callback` | OAuth callback (Google redirects here). Returns HTML page. |
-| `POST` | `/api/calendar/disconnect` | Disconnect Google Calendar |
+| `POST` | `/api/calendar/disconnect` | Disconnect Google Calendar  (comming soon ) |
 | `PUT` | `/api/calendar/settings` | Update calendar settings. Body: `{ checkAvailability: bool }` |
 | `POST` | `/api/calendar/sync` | Manually trigger a calendar sync ("import events now") |
 
@@ -1508,8 +1508,8 @@ On SIGTERM/SIGINT, `forcePersist()` is called synchronously before exit — ensu
 | `MAX_CONCURRENT_OUTREACH_JOBS` | No | `5` | Max simultaneous outreach jobs platform-wide |
 | `MAX_CONCURRENT_OUTREACH_PER_USER` | No | `1` | Max simultaneous outreach jobs per user |
 | `ALLOWED_ORIGINS` | Recommended in prod | — | Comma-separated allowed origins for SSE stream |
-| `GOOGLE_CALENDAR_CLIENT_ID` | No | — | Required to enable Google Calendar integration |
-| `GOOGLE_CALENDAR_CLIENT_SECRET` | No | — | Required to enable Google Calendar integration |
+| `GOOGLE_CALENDAR_CLIENT_ID` | No | — | Required to enable Google Calendar  (comming soon ) integration |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` | No | — | Required to enable Google Calendar  (comming soon ) integration |
 | `GOOGLE_CALENDAR_REDIRECT_URI` | No | — | OAuth callback URL |
 | `PUPPETEER_EXECUTABLE_PATH` | No | Auto-detect | Path to Chromium/Chrome binary |
 
@@ -1607,7 +1607,7 @@ Click **Cancel** at any time. Already-sent messages are not recalled. The job st
 1. Navigate to **Appointments -> Settings**.
 2. Set your working days, hours, slot duration, buffer time, and timezone.
 3. Toggle **Booking Enabled** to `On`.
-4. (Optional) Connect Google Calendar to also block times from existing calendar events.
+4. (Optional) Connect Google Calendar  (comming soon ) to also block times from existing calendar events.
 
 ### Customer Experience (via WhatsApp)
 
@@ -1631,7 +1631,7 @@ The AI calls `book_appointment` with that slot. Confirms:
 
 1. Navigate to **Appointments**.
 2. See all confirmed appointments with contact name, phone, time, and source (chatbot/dashboard).
-3. Cancel any appointment — best-effort removes it from Google Calendar.
+3. Cancel any appointment — best-effort removes it from Google Calendar  (comming soon ).
 4. Book walk-in appointments manually from the dashboard using the same slot grid.
 
 ---
@@ -1700,7 +1700,7 @@ The AI calls `book_appointment` with that slot. Confirms:
 
 **Benefit:** Correct even under concurrent requests (two customers book the same slot simultaneously). The first INSERT wins; the second gets a `SLOT_TAKEN` error.
 
-**Trade-off:** Any Google Calendar event created for the losing booking must be cleaned up — this is done best-effort in `cancelAppointmentEvent`.
+**Trade-off:** Any Google Calendar  (comming soon ) event created for the losing booking must be cleaned up — this is done best-effort in `cancelAppointmentEvent`.
 
 ---
 

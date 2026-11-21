@@ -148,7 +148,7 @@ async function closeDatabase() {
 
 // Legacy alias for compatibility with test teardowns
 function stopPersistence() {
-    closePool().catch(() => {});
+    closePool().catch(() => { });
 }
 
 // Legacy alias: in PostgreSQL, WAL / transaction commit makes writes durable immediately
@@ -870,7 +870,7 @@ async function createProduct(userId, { name, description = '', price = '', categ
             if (fullPath && fs.existsSync(fullPath)) {
                 finalImageData = fs.readFileSync(fullPath).toString('base64');
             }
-        } catch (_) {}
+        } catch (_) { }
     }
 
     const res = await query(
@@ -896,7 +896,7 @@ async function updateProduct(userId, id, fields) {
                 if (fullPath && fs.existsSync(fullPath)) {
                     updatedFields.image_data = fs.readFileSync(fullPath).toString('base64');
                 }
-            } catch (_) {}
+            } catch (_) { }
         }
     }
 
@@ -1115,7 +1115,7 @@ async function saveLeadAnalysis(userId, phone, analysis) {
             last_analyzed_at = CURRENT_TIMESTAMP
          RETURNING *`,
         [userId, phone, contactName, summary, interestStatus, interestScore, sentiment,
-         issueCategory, JSON.stringify(issues), priority, priorityReason, nextAction, messageCount]
+            issueCategory, JSON.stringify(issues), priority, priorityReason, nextAction, messageCount]
     );
     return res.rows[0];
 }
@@ -1203,7 +1203,7 @@ async function getAllSettings(userId) {
     return settings;
 }
 
-// ─── Google Calendar Helpers ────────────────────────────────
+// ─── Google Calendar  (comming soon ) Helpers ────────────────────────────────
 
 async function saveGoogleCalendarTokens(userId, tokens) {
     const existing = await queryGet('SELECT calendar_id, check_availability FROM google_calendar_accounts WHERE user_id = $1', [userId]);
@@ -1534,7 +1534,7 @@ module.exports = {
     getCrmAnalytics,
     addCrmActivity,
     getCrmActivities,
-    // Google Calendar
+    // Google Calendar  (comming soon )
     saveGoogleCalendarTokens,
     getGoogleCalendarAccount,
     getAllConnectedCalendarUserIds,

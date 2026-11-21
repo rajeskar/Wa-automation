@@ -1,5 +1,5 @@
 /**
- * routes/calendar.js — Google Calendar connect/disconnect/status.
+ * routes/calendar.js — Google Calendar  (comming soon ) connect/disconnect/status.
  *
  * Mounted at /api/calendar under the same `requireAuth` gate as the rest of
  * /api (see config/app.js), including the OAuth callback: Google redirects
@@ -20,7 +20,7 @@ const { asyncHandler } = require('../utils/errors');
 // OAuth state tokens are short-lived proof that the callback belongs to the
 // login that started it — without this, an attacker could get a victim to
 // visit a callback URL carrying the attacker's own authorization code and
-// link the victim's account to the attacker's Google Calendar. Kept
+// link the victim's account to the attacker's Google Calendar  (comming soon ). Kept
 // in-memory (like outreach job state): a state token only needs to survive
 // the few seconds of the redirect round trip, not a server restart.
 const pendingStates = new Map(); // state -> { userId, expiresAt }
@@ -54,7 +54,7 @@ router.get('/connect', (req, res) => {
     if (!isConfigured()) {
         return res.status(400).json({
             success: false,
-            error: 'Google Calendar is not configured on this server. An administrator needs to set GOOGLE_CALENDAR_CLIENT_ID, GOOGLE_CALENDAR_CLIENT_SECRET and GOOGLE_CALENDAR_REDIRECT_URI.'
+            error: 'Google Calendar  (comming soon ) is not configured on this server. An administrator needs to set GOOGLE_CALENDAR_CLIENT_ID, GOOGLE_CALENDAR_CLIENT_SECRET and GOOGLE_CALENDAR_REDIRECT_URI.'
         });
     }
     sweepExpiredStates();
@@ -80,11 +80,11 @@ router.get('/oauth/callback', asyncHandler(async (req, res) => {
      */
     function escapeHtml(str) {
         return String(str)
-            .replace(/&/g,  '&amp;')
-            .replace(/</g,  '&lt;')
-            .replace(/>/g,  '&gt;')
-            .replace(/"/g,  '&quot;')
-            .replace(/'/g,  '&#39;');
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     const closeAndNotify = (ok, message) => {
@@ -109,7 +109,7 @@ router.get('/oauth/callback', asyncHandler(async (req, res) => {
                     }
                 } catch (e) { window.location.href = '/app.html?settings=calendar'; }
             </script>
-            <p>${ok ? 'Google Calendar connected &#8212; you can close this window.' : 'Could not connect Google Calendar: ' + safeMsg}</p>
+            <p>${ok ? 'Google Calendar  (comming soon ) connected &#8212; you can close this window.' : 'Could not connect Google Calendar  (comming soon ): ' + safeMsg}</p>
         </body></html>`);
     };
 
@@ -125,7 +125,7 @@ router.get('/oauth/callback', asyncHandler(async (req, res) => {
     try {
         await connectAccount(req.user.id, String(code));
     } catch (err) {
-        console.error('❌ Google Calendar OAuth exchange failed:', err.message);
+        console.error('❌ Google Calendar  (comming soon ) OAuth exchange failed:', err.message);
         return closeAndNotify(false, 'Google did not accept the authorization code.');
     }
 
@@ -143,7 +143,7 @@ router.post('/disconnect', asyncHandler(async (req, res) => {
 
 router.put('/settings', asyncHandler(async (req, res) => {
     if (!(await isConnected(req.user.id))) {
-        return res.status(409).json({ success: false, error: 'Connect Google Calendar first.' });
+        return res.status(409).json({ success: false, error: 'Connect Google Calendar  (comming soon ) first.' });
     }
     await setAvailabilityCheck(req.user.id, !!(req.body && req.body.checkAvailability));
     res.json({ success: true });
@@ -153,7 +153,7 @@ router.put('/settings', asyncHandler(async (req, res) => {
 // want to wait for the next 5-minute tick.
 router.post('/sync', asyncHandler(async (req, res) => {
     if (!(await isConnected(req.user.id))) {
-        return res.status(409).json({ success: false, error: 'Connect Google Calendar first.' });
+        return res.status(409).json({ success: false, error: 'Connect Google Calendar  (comming soon ) first.' });
     }
     const imported = await syncEventsToScheduledMessages(req.user.id);
     res.json({ success: true, data: { imported } });

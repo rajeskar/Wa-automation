@@ -211,7 +211,7 @@ See AWS_PRODUCTION_DEPLOYMENT.md for step-by-step setup guide.
    Cannot be automated without real WhatsApp accounts.
    Manual verification required before production launch (see RELEASE_CHECKLIST.md).
 
-3. Google Calendar OAuth live test
+3. Google Calendar  (comming soon ) OAuth live test
    Requires real Google OAuth credentials. Logic is tested via mocks in the test suite.
 
 4. AWS Secrets Manager integration

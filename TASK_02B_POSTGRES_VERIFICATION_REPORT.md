@@ -342,7 +342,7 @@ All database callers across the entire codebase have been audited:
 - **Middleware & Auth:** `src/middleware/auth.js` (`resolveSession`, `requireAuth`, `requireAdmin`, `optionalAuth`) all `await` database queries and handle rejected promises.
 - **Routes:** All route modules (`src/routes/api.js`, `src/routes/auth.js`, `src/routes/admin.js`, `src/routes/appointments.js`, `src/routes/calendar.js`) wrap route handlers in `asyncHandler` and `await` every query.
 - **Services:** `chatbot.js`, `lead-analyzer.js`, `business.js`, `scheduler.js`, `outreach.js`, `whatsapp-client.js`, `gemini-client.js`, `calendar-sync.js`, `ai.js` are fully asynchronous.
-- **External Network Calls:** WhatsApp messaging (`whatsapp-client.js`), Gemini API calls (`gemini-client.js`), and Google Calendar API calls (`google-calendar.js`) execute **outside** database transactions to prevent connection pool exhaustion.
+- **External Network Calls:** WhatsApp messaging (`whatsapp-client.js`), Gemini API calls (`gemini-client.js`), and Google Calendar  (comming soon ) API calls (`google-calendar.js`) execute **outside** database transactions to prevent connection pool exhaustion.
 - **Client Leaks:** `src/services/db-pool.js` tracks checked-out clients and releases them in `finally` blocks during `transaction()` execution.
 
 ---
@@ -354,7 +354,7 @@ All database callers across the entire codebase have been audited:
 2. **Application Rollback Prerequisite (CRITICAL):**
    - **The new application codebase cannot run against a SQLite file.** If PostgreSQL cutover must be rolled back, the operations team **MUST** deploy the preserved legacy application version (which contains the `sql.js` adapter) alongside `data/whatsapp.db`. Merely repointing the new codebase at `data/whatsapp.db` will fail.
 3. **Outstanding Security Blockers (from Task 1B):**
-   - Google Calendar OAuth tokens stored in plaintext in `google_calendar_accounts` (encryption at rest required).
+   - Google Calendar  (comming soon ) OAuth tokens stored in plaintext in `google_calendar_accounts` (encryption at rest required).
    - Session secret rotation and live credential revocation pending production environment deployment.
 
 ---

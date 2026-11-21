@@ -23,8 +23,10 @@
             <div class="logo">
                 <div class="logo-icon" data-brand-logo>
                     <svg viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
-                        <path d="M12 0C5.373 0 0 5.373 0 12c0 2.625.846 5.059 2.284 7.034L.789 23.492a.5.5 0 00.61.61l4.458-1.495A11.952 11.952 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22a9.94 9.94 0 01-5.39-1.584l-.377-.228-3.91 1.31 1.31-3.91-.228-.377A9.935 9.935 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/>
+                        <path
+                            d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
+                        <path
+                            d="M12 0C5.373 0 0 5.373 0 12c0 2.625.846 5.059 2.284 7.034L.789 23.492a.5.5 0 00.61.61l4.458-1.495A11.952 11.952 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22a9.94 9.94 0 01-5.39-1.584l-.377-.228-3.91 1.31 1.31-3.91-.228-.377A9.935 9.935 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z" />
                     </svg>
                 </div>
                 <div class="logo-text">
@@ -1242,7 +1244,8 @@
                         <h2 class="card-title"><span data-icon="calendar-clock" data-icon-class="icon-inline"
                                 aria-hidden="true"></span>Appointment Booking</h2>
                         <p class="card-note">Set your weekly working hours so customers can book real appointments right
-                            from WhatsApp. The chatbot checks these hours (and your Google Calendar, if connected)
+                            from WhatsApp. The chatbot checks these hours (and your Google Calendar (comming soon ), if
+                            connected)
                             before offering or confirming any slot.</p>
 
                         <div class="toggle-group">
@@ -1334,16 +1337,20 @@
                 <div class="settings-panel" id="stab-calendar" role="tabpanel" aria-labelledby="tab-calendar">
                     <div class="card">
                         <h2 class="card-title"><span data-icon="calendar-clock" data-icon-class="icon-inline"
-                                aria-hidden="true"></span>Google Calendar</h2>
-                        <p class="card-note">Connect your Google Calendar to log every outreach send as an event,
+                                aria-hidden="true"></span>Google Calendar (comming soon )</h2>
+                        <p class="card-note">Connect your Google Calendar (comming soon ) to log every outreach send as
+                            an event,
                             schedule WhatsApp messages by creating an event titled
                             <code>WhatsApp: &lt;phone number&gt;</code> with the message in the description, and
-                            optionally skip sends while your calendar shows you're busy.</p>
+                            optionally skip sends while your calendar shows you're busy.
+                        </p>
                         <div id="calendarNotConfigured" style="display:none">
-                            <p style="color:var(--color-text-secondary)">Google Calendar isn't set up on this server
+                            <p style="color:var(--color-text-secondary)">Google Calendar (comming soon ) isn't set up on
+                                this server
                                 yet. An administrator needs to add <code>GOOGLE_CALENDAR_CLIENT_ID</code>,
                                 <code>GOOGLE_CALENDAR_CLIENT_SECRET</code> and <code>GOOGLE_CALENDAR_REDIRECT_URI</code>
-                                to the server's environment.</p>
+                                to the server's environment.
+                            </p>
                         </div>
                         <div id="calendarStatus" aria-live="polite">
                             <p>Checking connection…</p>
@@ -1351,7 +1358,7 @@
                         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
                             <button class="btn btn-primary" id="calendarConnectBtn" type="button" style="display:none">
                                 <span class="btn-icon" data-icon="calendar-clock" aria-hidden="true"></span> Connect
-                                Google Calendar
+                                Google Calendar (comming soon )
                             </button>
                             <button class="btn btn-secondary" id="calendarSyncBtn" type="button"
                                 style="display:none">Sync Now</button>

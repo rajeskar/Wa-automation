@@ -19,19 +19,19 @@ if (process.env.NODE_ENV !== 'test') {
     require('dotenv').config();
 }
 const express = require('express');
-const cors    = require('cors');
-const path    = require('path');
-const fs      = require('fs');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
 const compression = require('compression');
 const { nonceMiddleware } = require('../middleware/nonce');
 const { requestLogger } = require('../utils/logger');
-const apiRoutes                     = require('../routes/api');
-const authRoutes                    = require('../routes/auth');
-const adminRoutes                   = require('../routes/admin');
-const calendarRoutes                = require('../routes/calendar');
-const appointmentRoutes             = require('../routes/appointments');
+const apiRoutes = require('../routes/api');
+const authRoutes = require('../routes/auth');
+const adminRoutes = require('../routes/admin');
+const calendarRoutes = require('../routes/calendar');
+const appointmentRoutes = require('../routes/appointments');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
-const { errorHandler }              = require('../utils/errors');
+const { errorHandler } = require('../utils/errors');
 const { addSSEClient, getSessionMetrics } = require('../services/whatsapp-client');
 const { getPersistHealth, getSchemaVersion, countUsers } = require('../services/database');
 const { requestMetrics, snapshot } = require('../utils/metrics');
@@ -139,7 +139,7 @@ function createApp() {
                 if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(parsed.hostname.toLowerCase())) {
                     return callback(null, true);
                 }
-            } catch (_) {}
+            } catch (_) { }
             return callback(null, false);
         },
         credentials: true,
@@ -160,7 +160,7 @@ function createApp() {
         next();
     });
 
-// Custom structured request logging with PII masking (replaces morgan)
+    // Custom structured request logging with PII masking (replaces morgan)
     app.use(requestLogger);
 
     // 1MB is generous for JSON here (the largest legitimate body is a CSV
@@ -170,38 +170,38 @@ function createApp() {
     app.use(express.json({ limit: '1mb' }));
     app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-// ─── Nonce middleware (must run before security headers for CSP nonce) ───
+    // ─── Nonce middleware (must run before security headers for CSP nonce) ───
     app.use(nonceMiddleware);
 
     // ─── Security headers ───────────────────────────────────────
-      app.use((req, res, next) => {
-          res.setHeader('X-Content-Type-Options', 'nosniff');
-          res.setHeader('X-Frame-Options', 'DENY');
-          res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-          res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=(), payment=()');
-          res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-          // CSP with per-request nonce — replaces 'unsafe-inline' for scripts/styles.
-          // The nonce is generated per-request in nonceMiddleware and available as res.locals.nonce.
-          const nonce = res.locals.nonce;
-          res.setHeader('Content-Security-Policy', [
-              "default-src 'self'",
-              `script-src 'self' 'nonce-${nonce}'`,
-              "script-src-attr 'none'",
-              `style-src 'self' 'nonce-${nonce}'`,
-              "img-src 'self' data:",       // data: is required: QR codes are data URLs
-              "connect-src 'self'",
-              "font-src 'self'",
-              "object-src 'none'",
-              "base-uri 'none'",
-              "frame-ancestors 'none'",
-              "form-action 'self'"
-          ].join('; '));
+    app.use((req, res, next) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Frame-Options', 'DENY');
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=(), payment=()');
+        res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+        // CSP with per-request nonce — replaces 'unsafe-inline' for scripts/styles.
+        // The nonce is generated per-request in nonceMiddleware and available as res.locals.nonce.
+        const nonce = res.locals.nonce;
+        res.setHeader('Content-Security-Policy', [
+            "default-src 'self'",
+            `script-src 'self' 'nonce-${nonce}'`,
+            "script-src-attr 'none'",
+            `style-src 'self' 'nonce-${nonce}'`,
+            "img-src 'self' data:",       // data: is required: QR codes are data URLs
+            "connect-src 'self'",
+            "font-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "frame-ancestors 'none'",
+            "form-action 'self'"
+        ].join('; '));
 
-          if (process.env.NODE_ENV === 'production' && process.env.FORCE_HTTPS === 'true') {
-              res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
-          }
-          next();
-      });
+        if (process.env.NODE_ENV === 'production' && process.env.FORCE_HTTPS === 'true') {
+            res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+        }
+        next();
+    });
 
     // Authenticated API responses must never be cached — by the browser, or
     // by any proxy in between. Without this, a shared cache can serve one
@@ -227,7 +227,7 @@ function createApp() {
     // dependency-free — a liveness probe that checks dependencies causes a
     // restart loop during a dependency outage, which is the opposite of what
     // you want.
-app.get('/health', (req, res) => {
+    app.get('/health', (req, res) => {
         res.json({ status: 'ok' });
     });
 
@@ -285,7 +285,7 @@ app.get('/health', (req, res) => {
     // in order to read another tenant's QR code.
     app.get('/api/qr-stream', requireAuth, (req, res) => addSSEClient(req.user.id, req, res));
 
-    // ─── Google Calendar (requires login; the OAuth callback is a normal
+    // ─── Google Calendar  (comming soon ) (requires login; the OAuth callback is a normal
     //     top-level browser navigation back to our own origin, so the
     //     session cookie is present there too) ─────────────────────
     app.use('/api/calendar', requireAuth, calendarRoutes);

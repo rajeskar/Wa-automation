@@ -4,7 +4,7 @@
 #
 # IMPORTANT SECURITY NOTICE:
 #   This database dump contains sensitive application data, including:
-#   - Google Calendar OAuth access & refresh tokens (google_calendar_accounts)
+#   - Google Calendar  (comming soon ) OAuth access & refresh tokens (google_calendar_accounts)
 #   - User password hashes (users)
 #   - Customer phone numbers, names, and notes (contacts)
 #   - Chatbot messages and business records (messages, crm_deals)

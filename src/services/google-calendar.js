@@ -1,11 +1,11 @@
 /**
- * google-calendar.js — Google Calendar integration.
+ * google-calendar.js — Google Calendar  (comming soon ) integration.
  *
  * Three things this wires up, all opt-in per tenant:
  *   1. Every successful outreach/scheduled send is logged as a calendar
  *      event, best-effort, so a business owner has a record of outreach
  *      alongside their other appointments.
- *   2. A user can create an event in their own Google Calendar titled
+ *   2. A user can create an event in their own Google Calendar  (comming soon ) titled
  *      "WhatsApp: <phone> [name]" with the message in the description, and
  *      a background sync tick (calendar-sync.js) turns it into a normal
  *      scheduled_messages row at the event's start time — the calendar
@@ -15,7 +15,7 @@
  *      each send and skip contacts while a meeting is in progress, so bulk
  *      sends don't fire off during, say, a call with a client.
  *
- * Everything here is best-effort by design: Google Calendar is a courtesy
+ * Everything here is best-effort by design: Google Calendar  (comming soon ) is a courtesy
  * feature layered on top of a WhatsApp automation product, not something the
  * core send path may depend on. A Calendar API outage, a revoked grant, or a
  * missing OAuth app configuration must never block or fail a WhatsApp send —
@@ -61,7 +61,7 @@ function getGoogle() {
         return _google;
     } catch (err) {
         _googleLoadError = new Error(
-            "The 'googleapis' package is not installed. Run `npm install` in the project root, then restart the server, to enable Google Calendar."
+            "The 'googleapis' package is not installed. Run `npm install` in the project root, then restart the server, to enable Google Calendar  (comming soon )."
         );
         throw _googleLoadError;
     }
@@ -141,7 +141,7 @@ async function getClientForUser(userId) {
         expiry_date: account.expiry_date
     });
     oauth2Client.on('tokens', (tokens) => {
-        saveGoogleCalendarTokens(userId, tokens).catch(() => {});
+        saveGoogleCalendarTokens(userId, tokens).catch(() => { });
     });
 
     return {
@@ -238,7 +238,7 @@ async function getBusyBlocks(userId, timeMinIso, timeMaxIso) {
  * appointment is already recorded in our own `appointments` table by the
  * time this runs, so a Calendar failure here must not undo or fail the
  * booking — it just means that one appointment won't show up on the
- * owner's Google Calendar until the next manual sync. Returns the created
+ * owner's Google Calendar  (comming soon ) until the next manual sync. Returns the created
  * event's id, or null if Calendar isn't connected/configured or the call
  * failed.
  */

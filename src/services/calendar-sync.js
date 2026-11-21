@@ -3,7 +3,7 @@
  * events into scheduled_messages for every connected account.
  *
  * Split out from scheduler.js (which dispatches due sends) rather than
- * folded into it: this tick talks to the Google Calendar API — a slow,
+ * folded into it: this tick talks to the Google Calendar  (comming soon ) API — a slow,
  * third-party network call — while scheduler.js's per-minute tick must stay
  * fast and reliable, since it's what fires time-sensitive sends. Keeping
  * them as separate cron jobs means a slow or failing Calendar API call can
@@ -23,7 +23,7 @@ let isRunning = false;
 
 function initCalendarSync() {
     if (!isConfigured()) {
-        console.log('📅 Calendar sync: GOOGLE_CALENDAR_* env vars not set — Google Calendar features are disabled.');
+        console.log('📅 Calendar sync: GOOGLE_CALENDAR_* env vars not set — Google Calendar  (comming soon ) features are disabled.');
         return;
     }
 

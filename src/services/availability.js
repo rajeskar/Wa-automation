@@ -12,10 +12,10 @@
  * most expensive:
  *   1. Inside the account's configured working hours for that weekday.
  *   2. Not already claimed by another row in our own `appointments` table
- *      (this is what makes booking correct even when Google Calendar isn't
+ *      (this is what makes booking correct even when Google Calendar  (comming soon ) isn't
  *      connected, and is re-checked at booking time to close the race
  *      between "list slots" and "book slot").
- *   3. Not busy on the account's Google Calendar, if one is connected
+ *   3. Not busy on the account's Google Calendar  (comming soon ), if one is connected
  *      (best-effort — see google-calendar.js; a Calendar outage never
  *      blocks a booking that the internal table would otherwise allow).
  */

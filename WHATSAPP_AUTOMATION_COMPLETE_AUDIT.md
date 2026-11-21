@@ -12,7 +12,7 @@
 ## 1. EXECUTIVE SUMMARY AND RELEASE VERDICT
 
 ### 1.1 Product Overview & Business Functionality
-The software in this workspace is a multi-tenant WhatsApp Business Automation and Customer Relationship Management (CRM) platform designed for small-to-medium businesses (SMBs) and service providers. It enables multiple business owners ("tenants") to link their personal or business WhatsApp numbers to an automated cloud dashboard to manage customer conversations, capture inbound leads, automate answers using Google Gemini AI or deterministic keyword rules, schedule appointments, synchronize with Google Calendar, and run broadcast/outreach campaigns.
+The software in this workspace is a multi-tenant WhatsApp Business Automation and Customer Relationship Management (CRM) platform designed for small-to-medium businesses (SMBs) and service providers. It enables multiple business owners ("tenants") to link their personal or business WhatsApp numbers to an automated cloud dashboard to manage customer conversations, capture inbound leads, automate answers using Google Gemini AI or deterministic keyword rules, schedule appointments, synchronize with Google Calendar  (comming soon ), and run broadcast/outreach campaigns.
 
 The primary capabilities implemented in the codebase comprise:
 1. **Multi-Tenant User Management & Access Control:** User registration with an administrator gate ("Pending Approval"), role-based permissions (`admin` vs `user`), and an account-level WhatsApp enablement flag (`wa_enabled`).
@@ -20,7 +20,7 @@ The primary capabilities implemented in the codebase comprise:
 3. **Conversational AI & Chatbot Automation:** A multi-layered inbound message dispatch system supporting "AI-First Persona Mode" powered by Google Gemini (with function calling for live appointment booking), "Away Mode", priority-ordered deterministic keyword/regex rules, and static fallback replies.
 4. **AI Lead Analysis & Intelligence:** Automatic, debounced background extraction of customer sentiment, interest scoring (0–100), buying intent, issues, and product interest from conversation history via Google Gemini.
 5. **Sales CRM & Pipeline Management:** Kanban deal tracking across standard sales stages (`new`, `contacted`, `qualified`, `proposal`, `negotiation`, `won`, `lost`), deal value calculation, and chronological contact activity logs.
-6. **Appointment Booking & Calendar Sync:** Weekly working-hours availability engine with slot conflict resolution, internal appointment tracking, and bidirectional synchronization with Google Calendar via OAuth2.
+6. **Appointment Booking & Calendar Sync:** Weekly working-hours availability engine with slot conflict resolution, internal appointment tracking, and bidirectional synchronization with Google Calendar  (comming soon ) via OAuth2.
 7. **Contact Management & Outreach Campaigns:** CSV contact importing with sanitization, search, labeling, and background-throttled bulk messaging ("Outreach").
 
 ### 1.2 Implemented User Roles and Status Lifecycle
@@ -93,7 +93,7 @@ To achieve production readiness for 30 concurrent users, the following release g
   * Verification of deployment helper scripts.
 * **Unverified / Excluded by Safe Audit Policy:**
   * Live outbound WhatsApp message dispatch (Working Rule #6: strictly prohibited).
-  * Real load tests against third-party Google Gemini and Google Calendar APIs (prevented billing and rate limit consumption).
+  * Real load tests against third-party Google Gemini and Google Calendar  (comming soon ) APIs (prevented billing and rate limit consumption).
   * Puppeteer browser launching on the local host (headless Chromium execution requires dedicated display/sandbox environment).
 
 ---
@@ -119,7 +119,7 @@ To achieve production readiness for 30 concurrent users, the following release g
 | **AI Integration** | `@google/genai` | `^2.16.0` | Google Gemini 2.5/3.x SDK for reply generation and lead analysis. |
 | **Scheduling** | `node-cron` | `^4.6.0` | Periodic 1-minute scheduled messages and 5-minute calendar sync. |
 | **Authentication** | Custom HMAC-SHA256 + `bcryptjs` | `^2.4.3` | Cookie-based session tokens with sliding expiration (`src/config/auth.js`). |
-| **Google APIs** | `googleapis` | `^176.0.0` | Google Calendar API v3 client for OAuth2 and event syncing. |
+| **Google APIs** | `googleapis` | `^176.0.0` | Google Calendar  (comming soon ) API v3 client for OAuth2 and event syncing. |
 | **QR Code Generation**| `qrcode` | `^1.5.3` | Converts raw WhatsApp pairing seeds into Data URL PNGs for SSE streaming. |
 | **Compression** | `compression` | `^1.8.1` | Gzip/Deflate middleware for JSON API and frontend static assets. |
 | **Process Init** | `tini` | `0.19.0` (Debian) | PID 1 zombie process reaper and signal forwarder in container. |
@@ -189,17 +189,17 @@ e:\whatsapp automation
 │   │   ├── api.js                  # Core tenant API: contacts, messages, chatbot, CRM, leads
 │   │   ├── appointments.js         # Availability configuration, slot generation, appointment CRUD
 │   │   ├── auth.js                 # Public auth endpoints: signup, login, logout, change-password
-│   │   └── calendar.js             # Google Calendar OAuth2 flow, status, manual sync
+│   │   └── calendar.js             # Google Calendar  (comming soon ) OAuth2 flow, status, manual sync
 │   ├── services/
 │   │   ├── ai.js                   # Gemini auto-reply generation with function calling
 │   │   ├── availability.js         # Working-hours slot computation & double-booking prevention
 │   │   ├── business.js             # Business profile synthesis and catalog management
-│   │   ├── calendar-sync.js        # Background Google Calendar polling & sync loop
+│   │   ├── calendar-sync.js        # Background Google Calendar  (comming soon ) polling & sync loop
 │   │   ├── chatbot.js              # Inbound message dispatcher (AI first -> Away -> Rules -> Fallback)
 │   │   ├── csv.js                  # RFC-4180 compliant CSV parser with cell sanitization
 │   │   ├── database.js             # sql.js wrapper, schema migrations (v1-v9), query helpers
 │   │   ├── gemini-client.js        # Unified Gemini API client with circuit breaker & model fallback
-│   │   ├── google-calendar.js      # Google Calendar API v3 client & OAuth2 token refresh
+│   │   ├── google-calendar.js      # Google Calendar  (comming soon ) API v3 client & OAuth2 token refresh
 │   │   ├── lead-analyzer.js        # Background conversation intelligence extraction via Gemini
 │   │   ├── outreach.js             # Bulk campaign dispatcher with human delay simulation
 │   │   ├── scheduler.js            # node-cron scheduled message dispatcher with atomic claiming
@@ -249,7 +249,7 @@ e:\whatsapp automation
 | `src/routes/api.js` | Core tenant API | VERIFIED | Comprehensive endpoints; strict tenant-scoping via `req.user.id`. |
 | `src/routes/appointments.js`| Booking API | VERIFIED | Working hours CRUD, slot previews, appointment booking and cancellation. |
 | `src/routes/auth.js` | Public authentication | VERIFIED | Registration (forces pending), login, logout, password changes. |
-| `src/routes/calendar.js`| Google Calendar routes | VERIFIED | OAuth2 callback, connect, disconnect, and manual sync endpoints. |
+| `src/routes/calendar.js`| Google Calendar  (comming soon ) routes | VERIFIED | OAuth2 callback, connect, disconnect, and manual sync endpoints. |
 | `src/services/database.js`| Persistence layer | VERIFIED | `sql.js` WASM engine; versioned migrations v1–v9; synchronous export. |
 | `src/services/whatsapp-client.js`| WhatsApp session manager | VERIFIED | Manages Puppeteer instances; capped at 5 sessions; SSE distribution. |
 | `src/services/scheduler.js`| Cron message dispatcher | VERIFIED | `node-cron` 1-min interval; atomic SQLite job claiming via status. |
@@ -258,7 +258,7 @@ e:\whatsapp automation
 | `src/services/gemini-client.js`| Gemini API wrapper | VERIFIED | Circuit breaker (5 failures / 60s cooldown); fallback across 5 models. |
 | `src/services/lead-analyzer.js`| Conversation intelligence| VERIFIED | Extracts sentiment, score, priority, CRM stage recommendations. |
 | `src/services/outreach.js`| Bulk campaign engine | VERIFIED | In-memory jobs; human delay simulation (3–9s); non-persistent. |
-| `src/services/availability.js`| Slot calculation engine | VERIFIED | Multi-step availability intersection: hours, local DB, Google Calendar. |
+| `src/services/availability.js`| Slot calculation engine | VERIFIED | Multi-step availability intersection: hours, local DB, Google Calendar  (comming soon ). |
 | `src/utils/conversation-queue.js`| FIFO message queue | VERIFIED | In-memory queue per chat to avoid out-of-order race conditions. |
 | `src/utils/validate.js` | Input validation | VERIFIED | ReDoS protection, phone normalization, spreadsheet formula sanitization. |
 | `public/js/app.js` | Tenant dashboard SPA | VERIFIED | 2,687 lines; manages DOM views, charts, polling, and form submissions. |
@@ -288,7 +288,7 @@ e:\whatsapp automation
 | **AI Persona Reply** | User | Automatic (Inbound) | `processMessage()` | Gemini API -> `messages` table | VERIFIED IMPLEMENTED | `src/services/chatbot.js:177`; `src/services/ai.js:118` | Consumes Gemini quota; latency 1.5s–4s per reply. |
 | **Lead Analysis** | User | `/app#leads` | `POST /api/leads/analyze/:phone` | `lead_analysis` table | VERIFIED IMPLEMENTED | `src/routes/api.js:673`; `src/services/lead-analyzer.js`| Bounded by concurrency gate (max 8 global, 2 per user). |
 | **CRM Deal Pipeline** | User | `/app#crm` | `GET/POST/PUT /api/crm/deals` | `crm_deals`, `crm_activities` tables | VERIFIED IMPLEMENTED | `src/routes/api.js:803` | Deals uniquely keyed by `(user_id, phone)`. Single deal per contact. |
-| **Appointment Booking**| User/Bot| `/app#appointments` | `POST /api/appointments` | `appointments`, Google Calendar | VERIFIED IMPLEMENTED | `src/routes/appointments.js:74`; `src/services/availability.js`| Double-booking prevented by transactional SQLite overlap verification. |
+| **Appointment Booking**| User/Bot| `/app#appointments` | `POST /api/appointments` | `appointments`, Google Calendar  (comming soon ) | VERIFIED IMPLEMENTED | `src/routes/appointments.js:74`; `src/services/availability.js`| Double-booking prevented by transactional SQLite overlap verification. |
 | **Calendar Sync** | User | `/app#settings` | `GET /api/calendar/connect` & Callback | `google_calendar_accounts` | VERIFIED IMPLEMENTED | `src/routes/calendar.js:53`; `src/services/google-calendar.js`| Tokens stored in plaintext SQLite database (no envelope encryption). |
 
 ---
@@ -302,7 +302,7 @@ graph TB
     subgraph "External World"
         Browser["User / Admin Web Browser"]
         WA_Network["WhatsApp Mobile / Network"]
-        Google_Cal["Google Calendar API"]
+        Google_Cal["Google Calendar  (comming soon ) API"]
         Gemini_AI["Google Gemini API"]
     end
 
@@ -321,7 +321,7 @@ graph TB
             OutreachService["Outreach Campaign Engine (In-Memory)"]
             SchedulerService["Cron Scheduler (node-cron)"]
             AvailService["Appointment & Availability Engine"]
-            CalendarService["Google Calendar Sync Worker"]
+            CalendarService["Google Calendar  (comming soon ) Sync Worker"]
             WAClientMgr["WhatsApp Session Manager"]
         end
 
@@ -725,7 +725,7 @@ erDiagram
 | `crm_activities`| `id` (AUTOINCREMENT) | `user_id -> users(id)` | None | Mandatory `WHERE user_id = ?` | Activity log per contact |
 | `lead_analysis` | `id` (AUTOINCREMENT) | `user_id -> users(id)` | `UNIQUE(user_id, phone)` | Mandatory `WHERE user_id = ?` | Overwritten on re-analysis |
 | `google_calendar_accounts`| `user_id` | `user_id -> users(id)` | Primary Key | 1:1 relationship with user | Overwritten on re-connect |
-| `google_calendar_synced_events`| `(user_id, event_id)`| `user_id -> users(id)`| Composite PK | Mandatory `WHERE user_id = ?` | Prevents re-importing Google Calendar events |
+| `google_calendar_synced_events`| `(user_id, event_id)`| `user_id -> users(id)`| Composite PK | Mandatory `WHERE user_id = ?` | Prevents re-importing Google Calendar  (comming soon ) events |
 | `availability_settings`| `user_id` | `user_id -> users(id)` | Primary Key | 1:1 relationship with user | Weekly working hours definition |
 | `appointments` | `id` (AUTOINCREMENT) | `user_id -> users(id)` | None | Mandatory `WHERE user_id = ?` | Conflict check checks overlapping range |
 | `schema_migrations`| `version` | None | Primary Key | Global (Tracks v1 to v9) | Permanent audit of executed migrations |
@@ -745,7 +745,7 @@ The application runs two periodic background loops powered by `node-cron`:
      UPDATE scheduled_messages SET status = 'sending' WHERE id = ? AND status = 'pending';
      ```
      Only the caller that receives `changes === 1` proceeds to transmit.
-2. **Google Calendar Sync Worker (`src/services/calendar-sync.js`):**
+2. **Google Calendar  (comming soon ) Sync Worker (`src/services/calendar-sync.js`):**
    * *Cron Pattern:* `*/5 * * * *` (runs every 5 minutes).
    * *Function:* Queries all active tenants with `google_calendar_accounts`, fetches events within a rolling 7-day window, and creates corresponding `scheduled_messages` reminders.
 
@@ -801,7 +801,7 @@ The application runs two periodic background loops powered by `node-cron`:
   * OAuth2 tokens (`access_token`, `refresh_token`) in `google_calendar_accounts` are stored as plaintext in SQLite (`src/services/database.js:779-789`).
   * Session-signing key is stored in plaintext at `data/.session_secret`.
   * WhatsApp authentication state and cookies stored in plaintext under `.wwebjs_auth/`.
-* **Impact:** Compromise of container filesystem leads to complete credential exposure and impersonation across Google Calendar and WhatsApp.
+* **Impact:** Compromise of container filesystem leads to complete credential exposure and impersonation across Google Calendar  (comming soon ) and WhatsApp.
 * **Remediation:**
   * Implement AES-256-GCM envelope encryption for OAuth tokens and third-party secrets stored in SQLite using a master key derived from AWS KMS or environment variables.
   * Move SSH keys out of the application root.
@@ -961,8 +961,8 @@ For scale beyond 30 tenants (100–1,000+ users):
 | `FORCE_HTTPS` | Redirect HTTP and send HSTS | **Required** | No | `src/config/app.js` | `false` | Must be `true` in production. |
 | `MEM_LIMIT` | Docker Compose container memory | Optional | No | `docker-compose.prod.yml`| `2.5G` | Set to `14G` on 16GB EC2 host. |
 | `SWAP_LIMIT` | Docker container swap memory | Optional | No | `docker-compose.prod.yml`| `2.5G` | Match `MEM_LIMIT` to disable swap. |
-| `GOOGLE_CALENDAR_CLIENT_ID`| Google OAuth2 Client ID | Optional | No | `src/services/google-calendar.js`| None | Required for Google Calendar sync. |
-| `GOOGLE_CALENDAR_CLIENT_SECRET`| Google OAuth2 Client Secret | Optional | **YES** | `src/services/google-calendar.js`| None | Required for Google Calendar sync. |
+| `GOOGLE_CALENDAR_CLIENT_ID`| Google OAuth2 Client ID | Optional | No | `src/services/google-calendar.js`| None | Required for Google Calendar  (comming soon ) sync. |
+| `GOOGLE_CALENDAR_CLIENT_SECRET`| Google OAuth2 Client Secret | Optional | **YES** | `src/services/google-calendar.js`| None | Required for Google Calendar  (comming soon ) sync. |
 | `GOOGLE_CALENDAR_REDIRECT_URI` | Google OAuth2 Redirect URI | Optional | No | `src/services/google-calendar.js`| Localhost URL | Set to `https://yourdomain.com/api/calendar/oauth/callback`. |
 
 ### 14.2 Operator Runbook

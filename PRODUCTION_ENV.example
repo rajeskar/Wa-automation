@@ -93,7 +93,7 @@ BCRYPT_ROUNDS=12
 MEM_LIMIT=6G
 SWAP_LIMIT=6G
 
-# --- Google Calendar (optional) ----------------------------
+# --- Google Calendar  (comming soon ) (optional) ----------------------------
 GOOGLE_CALENDAR_CLIENT_ID=
 GOOGLE_CALENDAR_CLIENT_SECRET=
 GOOGLE_CALENDAR_REDIRECT_URI=https://ai4automation.in/api/calendar/oauth/callback

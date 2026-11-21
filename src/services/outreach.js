@@ -209,7 +209,7 @@ async function runJob(job, user, contacts, messageTemplate = '', mediaId = null)
         }
 
         // Optional per-user setting (routes/calendar.js): skip this contact
-        // rather than send while the owner's own Google Calendar shows them
+        // rather than send while the owner's own Google Calendar  (comming soon ) shows them
         // busy right now. checkAvailabilityNow fails open (busy: false) on
         // any error or if the feature isn't connected, so a Calendar API
         // hiccup can never silently stall a whole outreach job.
@@ -217,7 +217,7 @@ async function runJob(job, user, contacts, messageTemplate = '', mediaId = null)
         if (availability.busy) {
             job.results.push({
                 phone: contact.phone, name: contact.name,
-                status: 'skipped', reason: 'Skipped — your Google Calendar shows you as busy right now'
+                status: 'skipped', reason: 'Skipped — your Google Calendar  (comming soon ) shows you as busy right now'
             });
             job.skipped++;
             if (contact !== contacts[contacts.length - 1]) {
@@ -268,7 +268,7 @@ async function runJob(job, user, contacts, messageTemplate = '', mediaId = null)
             // Best-effort, deliberately not awaited before continuing: this
             // is a courtesy record, not something the send itself should
             // wait on, and logOutreachEvent already swallows its own errors.
-            logOutreachEvent(fresh.id, { phone, name: contact.name, message: personalized || '[Image]' }).catch?.(() => {});
+            logOutreachEvent(fresh.id, { phone, name: contact.name, message: personalized || '[Image]' }).catch?.(() => { });
         } catch (err) {
             job.failed++;
             // Don't echo raw internals into a response body the browser shows.
