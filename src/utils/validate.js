@@ -196,10 +196,10 @@ function clampNumber(value, { min = 0, max = 1e12, fallback = 0 } = {}) {
  * never fired at all, depending on the character after the date. So parse
  * whatever came in, then store exactly one canonical format.
  */
-function toSqliteUtc(value, field = 'scheduled_at') {
+function toSqliteUtc(value, field = 'scheduled_at', includeTz = false) {
     if (value instanceof Date) {
         if (isNaN(value.getTime())) throw new ValidationError(`${field} is not a valid date/time.`, field);
-        return formatSqliteUtc(value);
+        return formatSqliteUtc(value, includeTz);
     }
     if (typeof value !== 'string' || value.trim() === '') {
         throw new ValidationError(`${field} is required.`, field);
@@ -217,13 +217,14 @@ function toSqliteUtc(value, field = 'scheduled_at') {
     if (year < 2000 || year > 2100) {
         throw new ValidationError(`${field} must be between the years 2000 and 2100.`, field);
     }
-    return formatSqliteUtc(d);
+    return formatSqliteUtc(d, includeTz);
 }
 
-function formatSqliteUtc(d) {
+function formatSqliteUtc(d, includeTz = false) {
     const p = (n, w = 2) => String(n).padStart(w, '0');
-    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ` +
-           `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+    const base = `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ` +
+        `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+    return includeTz ? `${base}+00` : base;
 }
 
 // ─── Regex safety (ReDoS) ──────────────────────────────────────
@@ -291,7 +292,7 @@ function findCatastrophicConstruct(source) {
     for (const g of groups) {
         const after = source.slice(g.end + 1);
         const quantified = /^([*+]|\{\d+,\d*\}|\{[2-9]\d*\})/.test(after) ||
-                           /^\?[*+]/.test(after); // (…)?+ style
+            /^\?[*+]/.test(after); // (…)?+ style
         if (!quantified) continue;
         const body = g.body;
         // Nested quantifier: (a+)+ , (a{2,})* , ([a-z]*)+
@@ -464,24 +465,24 @@ function normalizeWorkingDays(value, field = 'workingDays') {
  * length cap and (where it matters) an allowed set of values.
  */
 const SETTINGS_SCHEMA = {
-    chatbot_enabled:              { type: 'bool' },
-    ai_enabled:                   { type: 'bool' },
-    away_mode:                    { type: 'bool' },
-    lead_analysis_auto:           { type: 'bool' },
-    ai_mode:                      { type: 'enum', values: ['ai_first', 'rules_first'] },
-    default_reply:                { max: 4096 },
-    away_message:                 { max: 4096 },
-    ai_system_prompt:             { max: 8000 },
-    gemini_api_key:               { max: 200, secret: true },
-    gemini_model:                 { max: 100 },
-    business_name:                { max: 200 },
-    owner_name:                   { max: 200 },
-    business_website:             { max: 500 },
-    business_description:         { max: 4000 },
-    business_industry:            { max: 200 },
-    business_target_customers:    { max: 1000 },
-    business_offers:              { max: 2000 },
-    business_currency:            { max: 8 }
+    chatbot_enabled: { type: 'bool' },
+    ai_enabled: { type: 'bool' },
+    away_mode: { type: 'bool' },
+    lead_analysis_auto: { type: 'bool' },
+    ai_mode: { type: 'enum', values: ['ai_first', 'rules_first'] },
+    default_reply: { max: 4096 },
+    away_message: { max: 4096 },
+    ai_system_prompt: { max: 8000 },
+    gemini_api_key: { max: 200, secret: true },
+    gemini_model: { max: 100 },
+    business_name: { max: 200 },
+    owner_name: { max: 200 },
+    business_website: { max: 500 },
+    business_description: { max: 4000 },
+    business_industry: { max: 200 },
+    business_target_customers: { max: 1000 },
+    business_offers: { max: 2000 },
+    business_currency: { max: 8 }
 };
 
 /** Keys the server writes itself and a client must never be able to set. */

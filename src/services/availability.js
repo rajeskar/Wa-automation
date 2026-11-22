@@ -21,8 +21,9 @@
  */
 const {
     getAvailabilitySettings, saveAvailabilitySettings, countOverlappingAppointments,
-    listAppointments, createAppointment, countAppointments,
-    cancelAppointment: dbCancelAppointment
+    listAppointments, createAppointment, updateAppointment, getAppointmentById, countAppointments,
+    cancelAppointment: dbCancelAppointment,
+    addCrmActivity, getCrmDealByPhone, updateCrmDeal, createCrmDeal, runSql
 } = require('./database');
 const { getBusyBlocks, createAppointmentEvent, cancelAppointmentEvent } = require('./google-calendar');
 const { zonedWallTimeToUtc, utcToZonedParts, isValidTimeZone, formatInZone } = require('../utils/tz');
@@ -113,7 +114,7 @@ function generateCandidateSlots(settings, { date = null, daysAhead = DEFAULT_DAY
 
         if (settings.workingDays.includes(dayParts.weekday)) {
             for (let minuteOfDay = dayStartMin; minuteOfDay + settings.slotDurationMinutes <= dayEndMin; minuteOfDay += stepMin) {
-                const startUtc = zonedWallTimeToUtc(dayParts.year, dayParts.month, dayParts.day, 0, minuteOfDay, settings.timezone);
+                const startUtc = zonedWallTimeToUtc(y, m, d, 0, minuteOfDay, settings.timezone);
                 if (startUtc.getTime() < earliestStart.getTime()) continue;
                 const endUtc = new Date(startUtc.getTime() + settings.slotDurationMinutes * 60000);
                 slots.push({ startUtc, endUtc });
@@ -173,8 +174,8 @@ async function getAvailableSlots(userId, { date = null, daysAhead = DEFAULT_DAYS
         getBusyBlocks(userId, rangeStart.toISOString(), rangeEnd.toISOString()),
         listAppointments(userId, {
             status: 'confirmed',
-            fromAt: toSqliteUtc(rangeStart),
-            toAt: toSqliteUtc(rangeEnd)
+            fromAt: toSqliteUtc(rangeStart, 'from_at', true),
+            toAt: toSqliteUtc(rangeEnd, 'to_at', true)
         })
     ]);
 
@@ -227,7 +228,11 @@ function isValidSlotBoundary(settings, start) {
 
 async function bookAppointment(userId, { phone, contactName = '', startIso, notes = '', source = 'chatbot' }) {
     if (!phone) throw new ValidationError('phone is required.', 'phone');
-    const start = new Date(startIso);
+    let startStr = String(startIso || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(startStr)) {
+        startStr += 'Z';
+    }
+    const start = new Date(startStr);
     if (isNaN(start.getTime())) {
         const err = new ValidationError('startIso is not a valid date/time.', 'startIso');
         err.code = 'INVALID_SLOT';
@@ -255,8 +260,8 @@ async function bookAppointment(userId, { phone, contactName = '', startIso, note
         throw err;
     }
 
-    const startSql = toSqliteUtc(start);
-    const endSql = toSqliteUtc(end);
+    const startSql = toSqliteUtc(start, 'start_at', true);
+    const endSql = toSqliteUtc(end, 'end_at', true);
 
     if ((await countOverlappingAppointments(userId, startSql, endSql)) > 0) {
         const err = new Error('That slot was just booked by someone else. Please pick another.');
@@ -288,16 +293,193 @@ async function bookAppointment(userId, { phone, contactName = '', startIso, note
         throw err;
     }
 
+    // Sync with CRM deal and activities
+    try {
+        // If customer already has prior confirmed appointments, mark them as rescheduled
+        const priorConfirmed = await listAppointments(userId, { phone, status: 'confirmed' });
+        for (const prior of priorConfirmed) {
+            if (prior.id !== appointment.id) {
+                await runSql("UPDATE appointments SET status = 'rescheduled' WHERE user_id = $1 AND id = $2", [userId, prior.id]);
+                if (prior.calendar_event_id) {
+                    await cancelAppointmentEvent(userId, prior.calendar_event_id).catch(() => {});
+                }
+            }
+        }
+
+        await addCrmActivity(
+            userId,
+            phone,
+            'system',
+            `Appointment booked for ${formatInZone(start, settings.timezone)} (${source})${trimmedNotes ? `: ${trimmedNotes}` : ''}`
+        );
+        const existingDeal = await getCrmDealByPhone(userId, phone);
+        if (existingDeal) {
+            await updateCrmDeal(userId, existingDeal.id, {
+                next_followup_at: startSql,
+                stage: ['new', 'contacted'].includes(existingDeal.stage) ? 'qualified' : existingDeal.stage
+            });
+        } else {
+            await createCrmDeal(userId, {
+                phone,
+                contactName,
+                stage: 'qualified',
+                dealValue: 0,
+                source: source === 'chatbot' ? 'whatsapp (AI)' : 'dashboard (appointment)',
+                notes: trimmedNotes,
+                nextFollowupAt: startSql
+            });
+        }
+    } catch (crmErr) {
+        console.warn('⚠️ Could not sync appointment to CRM (non-fatal):', crmErr.message);
+    }
+
+    try {
+        const { scheduleAutoAnalysis } = require('./lead-analyzer');
+        await scheduleAutoAnalysis(userId, phone);
+    } catch (schedErr) {
+        // non-fatal
+    }
+
     return appointment;
 }
 
 /** Cancels an appointment and best-effort removes its calendar event. Returns the cancelled row, or null if it didn't exist. */
 async function cancelAppointment(userId, id) {
     const row = await dbCancelAppointment(userId, id);
-    if (row && row.calendar_event_id) {
-        await cancelAppointmentEvent(userId, row.calendar_event_id);
+    if (row) {
+        if (row.calendar_event_id) {
+            await cancelAppointmentEvent(userId, row.calendar_event_id);
+        }
+        try {
+            await addCrmActivity(userId, row.phone, 'system', `Appointment on ${row.start_at} was cancelled`);
+            const { scheduleAutoAnalysis } = require('./lead-analyzer');
+            await scheduleAutoAnalysis(userId, row.phone);
+        } catch (e) {
+            // non-fatal
+        }
     }
     return row;
+}
+
+/** Reschedules an existing confirmed appointment to a new slot. */
+async function rescheduleAppointment(userId, { id = null, phone = null, newStartIso, notes = '', source = 'chatbot' }) {
+    let target = null;
+    if (id) {
+        target = await getAppointmentById(userId, id);
+    } else if (phone) {
+        const appts = await listAppointments(userId, { phone, status: 'confirmed', limit: 1 });
+        target = appts[0] || null;
+    }
+    if (!target || target.status !== 'confirmed') {
+        const err = new Error('No confirmed appointment found to reschedule.');
+        err.code = 'NO_APPOINTMENT';
+        throw err;
+    }
+
+    let startStr = String(newStartIso || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(startStr)) {
+        startStr += 'Z';
+    }
+    const start = new Date(startStr);
+    if (isNaN(start.getTime())) {
+        const err = new ValidationError('newStartIso is not a valid date/time.', 'newStartIso');
+        err.code = 'INVALID_SLOT';
+        throw err;
+    }
+
+    const settings = await getSettings(userId);
+    const end = new Date(start.getTime() + settings.slotDurationMinutes * 60000);
+
+    if (start.getTime() < Date.now()) {
+        const err = new Error('That slot is in the past.');
+        err.code = 'SLOT_IN_PAST';
+        throw err;
+    }
+
+    if (!isValidSlotBoundary(settings, start)) {
+        const err = new Error('That is not one of the available appointment slots.');
+        err.code = 'INVALID_SLOT';
+        throw err;
+    }
+
+    const startSql = toSqliteUtc(start, 'start_at', true);
+    const endSql = toSqliteUtc(end, 'end_at', true);
+
+    if ((await countOverlappingAppointments(userId, startSql, endSql, target.id)) > 0) {
+        const err = new Error('That slot was just booked by someone else. Please pick another.');
+        err.code = 'SLOT_TAKEN';
+        throw err;
+    }
+
+    const busy = await getBusyBlocks(userId, start.toISOString(), end.toISOString());
+    if (busy.length > 0) {
+        const err = new Error('That slot conflicts with an existing calendar event.');
+        err.code = 'SLOT_TAKEN';
+        throw err;
+    }
+
+    // Cancel old calendar event and create new one (best-effort)
+    if (target.calendar_event_id) {
+        await cancelAppointmentEvent(userId, target.calendar_event_id);
+    }
+    const trimmedNotes = notes ? String(notes).slice(0, LIMITS.APPOINTMENT_NOTES) : target.notes;
+    const calendarEventId = await createAppointmentEvent(userId, {
+        phone: target.phone,
+        contactName: target.contact_name,
+        startIso: start.toISOString(),
+        endIso: end.toISOString(),
+        notes: trimmedNotes
+    });
+
+    // 1. Mark target (old appointment) as rescheduled
+    await runSql("UPDATE appointments SET status = 'rescheduled' WHERE user_id = $1 AND id = $2", [userId, target.id]);
+
+    // 2. Insert new appointment with confirmed status
+    const newAppointment = await createAppointment(userId, {
+        phone: target.phone,
+        contactName: target.contact_name,
+        startAt: startSql,
+        endAt: endSql,
+        source,
+        notes: trimmedNotes,
+        calendarEventId
+    });
+
+    if (!newAppointment) {
+        if (calendarEventId) await cancelAppointmentEvent(userId, calendarEventId);
+        // Rollback target status if new booking failed
+        await runSql("UPDATE appointments SET status = 'confirmed' WHERE user_id = $1 AND id = $2", [userId, target.id]);
+        const err = new Error('That slot was just booked by someone else. Please pick another.');
+        err.code = 'SLOT_TAKEN';
+        throw err;
+    }
+
+    // Sync CRM activity and followup date
+    try {
+        await addCrmActivity(
+            userId,
+            target.phone,
+            'system',
+            `Appointment rescheduled from ${target.start_at} to ${formatInZone(start, settings.timezone)} (${source})${trimmedNotes ? `: ${trimmedNotes}` : ''}`
+        );
+        const existingDeal = await getCrmDealByPhone(userId, target.phone);
+        if (existingDeal) {
+            await updateCrmDeal(userId, existingDeal.id, {
+                next_followup_at: startSql
+            });
+        }
+    } catch (crmErr) {
+        console.warn('⚠️ Could not sync rescheduled appointment to CRM (non-fatal):', crmErr.message);
+    }
+
+    try {
+        const { scheduleAutoAnalysis } = require('./lead-analyzer');
+        await scheduleAutoAnalysis(userId, target.phone);
+    } catch (schedErr) {
+        // non-fatal
+    }
+
+    return newAppointment;
 }
 
 module.exports = {
@@ -306,5 +488,6 @@ module.exports = {
     saveSettings,
     getAvailableSlots,
     bookAppointment,
-    cancelAppointment
+    cancelAppointment,
+    rescheduleAppointment
 };

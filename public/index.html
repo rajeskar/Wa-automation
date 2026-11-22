@@ -574,18 +574,23 @@
                             </div>
                             <div class="form-group">
                                 <label for="rulePriority">Priority (1 - 100)</label>
-                                <input type="number" id="rulePriority" value="10" min="1" max="100" placeholder="1-100" required>
-                                <small class="form-text" style="color:var(--color-text-secondary);font-size:0.75rem;margin-top:4px;display:block;">Priority 1 se 100 ke beech add karein (higher priority pehle check hogi)</small>
+                                <input type="number" id="rulePriority" value="10" min="1" max="100" placeholder="1-100"
+                                    required>
+                                <small class="form-text"
+                                    style="color:var(--color-text-secondary);font-size:0.75rem;margin-top:4px;display:block;">Priority
+                                    1 to 100</small>
                             </div>
                         </div>
                         <div class="form-group">
                             <label for="ruleResponse">Auto-Reply Message</label>
                             <textarea id="ruleResponse" rows="3"
-                                placeholder="The reply to send… (use {name} for contact name, {phone} for phone number, {business_name} for business)" required></textarea>
+                                placeholder="The reply to send… (use {name} for contact name, {phone} for phone number, {business_name} for business)"
+                                required></textarea>
                         </div>
                         <div style="display:flex;gap:10px;align-items:center;">
                             <button type="submit" class="btn btn-primary" id="ruleSubmitBtn">Add Rule</button>
-                            <button type="button" class="btn btn-secondary" id="cancelRuleEditBtn" style="display:none;">Cancel Edit</button>
+                            <button type="button" class="btn btn-secondary" id="cancelRuleEditBtn"
+                                style="display:none;">Cancel Edit</button>
                         </div>
                     </form>
                 </div>

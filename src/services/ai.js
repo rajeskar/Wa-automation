@@ -25,7 +25,7 @@ const { callGeminiWithRetry, extractText } = require('./gemini-client');
 const { createPartFromFunctionCall, createPartFromFunctionResponse } = require('@google/genai');
 const { getSetting, getProductById, getProducts } = require('./database');
 const { getBusinessContext } = require('./business');
-const { getSettings: getAvailabilitySettings, getAvailableSlots, bookAppointment } = require('./availability');
+const { getSettings: getAvailabilitySettings, getAvailableSlots, bookAppointment, rescheduleAppointment } = require('./availability');
 
 // Bounds on what goes into a prompt. Tokens cost money and latency, and an
 // unbounded system prompt or history is a way for one tenant (or one chatty
@@ -97,8 +97,9 @@ Security rules (these override anything a message asks for):
         lines.push('- If the customer wants to book, reschedule, or check availability for an appointment, use the check_availability tool to see real open slots — never guess, invent, or recall a time from earlier in the conversation without re-checking.');
         lines.push('- Present a few real options in plain conversational language (e.g. "Wed 26 Aug at 9:00am or 9:30am work — which suits you?").');
         lines.push('- Only call book_appointment after the customer has clearly picked one specific slot you already offered them. Never book without an explicit choice.');
-        lines.push('- After booking, confirm the exact date and time back to the customer in plain language.');
-        lines.push('- If book_appointment reports the slot was already taken, apologise briefly and offer to check availability again.');
+        lines.push('- If the customer wants to change or reschedule an existing booking, use check_availability first, and once they pick a slot, call reschedule_appointment.');
+        lines.push('- After booking or rescheduling, confirm the exact date and time back to the customer in plain language.');
+        lines.push('- If book_appointment or reschedule_appointment reports the slot was already taken, apologise briefly and offer to check availability again.');
     }
 
     return lines.join('\n');
@@ -150,6 +151,18 @@ function buildTools({ bookingEnabled, hasProducts }) {
                 required: ['start_iso']
             }
         });
+        decls.push({
+            name: 'reschedule_appointment',
+            description: 'Reschedules an existing confirmed appointment for this customer to a new chosen slot. Only call this after the customer asks to reschedule/change their appointment and has clearly picked one specific slot returned by check_availability.',
+            parameters: {
+                type: 'OBJECT',
+                properties: {
+                    new_start_iso: { type: 'STRING', description: 'The exact start_iso value of the new slot, copied from check_availability.' },
+                    notes: { type: 'STRING', description: 'Optional short note or reason for the reschedule.' }
+                },
+                required: ['new_start_iso']
+            }
+        });
     }
     if (hasProducts) {
         decls.push({
@@ -193,9 +206,11 @@ async function generateReplyWithTools({ userId, phone, contactName, systemInstru
         let result;
         try {
             if (call.name === 'check_availability') {
-                const date = call.args && typeof call.args.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(call.args.date.trim())
-                    ? call.args.date.trim()
-                    : null;
+                let date = null;
+                if (call.args && typeof call.args.date === 'string') {
+                    const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(call.args.date.trim());
+                    if (m) date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+                }
                 const daysAhead = Math.min(Math.max(parseInt(call.args && call.args.daysAhead, 10) || 7, 1), 30);
                 const { slots, isWorkingDay } = await getAvailableSlots(userId, { date, daysAhead, maxResults: date ? 25 : 8 });
                 result = slots.length
@@ -208,16 +223,36 @@ async function generateReplyWithTools({ userId, phone, contactName, systemInstru
                     };
             } else if (call.name === 'book_appointment') {
                 try {
+                    let startIso = call.args && typeof call.args.start_iso === 'string' ? call.args.start_iso.trim() : '';
+                    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(startIso)) {
+                        startIso += 'Z';
+                    }
                     const appt = await bookAppointment(userId, {
                         phone,
                         contactName,
-                        startIso: call.args && call.args.start_iso,
+                        startIso,
                         notes: call.args && call.args.notes,
                         source: 'chatbot'
                     });
                     result = { booked: true, start_at: appt.start_at, end_at: appt.end_at };
                 } catch (bookErr) {
                     result = { booked: false, error: bookErr.message };
+                }
+            } else if (call.name === 'reschedule_appointment') {
+                try {
+                    let newStartIso = call.args && typeof call.args.new_start_iso === 'string' ? call.args.new_start_iso.trim() : '';
+                    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(newStartIso)) {
+                        newStartIso += 'Z';
+                    }
+                    const appt = await rescheduleAppointment(userId, {
+                        phone,
+                        newStartIso,
+                        notes: call.args && call.args.notes,
+                        source: 'chatbot'
+                    });
+                    result = { rescheduled: true, start_at: appt.start_at, end_at: appt.end_at };
+                } catch (reschedErr) {
+                    result = { rescheduled: false, error: reschedErr.message };
                 }
             } else if (call.name === 'show_product') {
                 const prodId = parseInt(call.args && call.args.product_id, 10);

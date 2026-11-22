@@ -413,6 +413,7 @@ async function initWhatsAppClient(userId) {
             restartOnAuthFail: true,
             takeoverOnConflict: true,
             takeoverTimeoutMs: 0,
+            userAgent: process.env.WHATSAPP_USER_AGENT || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
             // A local cache (bundled with whatsapp-web.js, tested against the
             // exact library version installed) instead of a hardcoded remote
             // fetch: the previous config pinned an old WhatsApp Web build
@@ -445,8 +446,8 @@ async function initWhatsAppClient(userId) {
                     '--disable-gpu',
                     '--disable-extensions',
                     // ── Memory-saving flags for low-RAM servers ──────────────
-                    // Limit V8 heap to 256MB per renderer (default can be 512MB+)
-                    '--js-flags=--max-old-space-size=256',
+                    // Limit V8 heap to 512MB per renderer
+                    '--js-flags=--max-old-space-size=512',
                     // Disable features that use background RAM even when idle
                     '--disable-background-timer-throttling',
                     '--disable-backgrounding-occluded-windows',
@@ -940,7 +941,7 @@ function addSSEClient(userId, req, res) {
     if (s.hibernationTimer) { clearTimeout(s.hibernationTimer); s.hibernationTimer = null; }
 
     if (s.isConnected && s.client?.info) {
-        send({ type: 'ready', phone: s.client.info.wid.user });
+        send({ type: 'ready', phone: s.client.info.wid?.user || 'unknown' });
     } else if (s.currentQR) {
         send({ type: 'qr', data: s.currentQR });
     } else if (s.userDisconnected) {
@@ -1002,7 +1003,7 @@ function getStatus(userId) {
     if (!s) return { connected: false, phone: null, started: false, error: null, qr: null, hibernated: false };
     return {
         connected: s.isConnected,
-        phone: s.isConnected && s.client?.info ? s.client.info.wid.user : null,
+        phone: s.isConnected && s.client?.info ? (s.client.info.wid?.user || 'unknown') : null,
         started: !!(s.client || s.isInitializing),
         initializing: !!s.isInitializing,
         hibernated: !!s.isHibernated,

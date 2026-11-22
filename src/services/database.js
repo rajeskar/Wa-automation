@@ -1005,7 +1005,7 @@ async function deleteCrmDeal(userId, id) {
     return runSql('DELETE FROM crm_deals WHERE user_id = $1 AND id = $2', [userId, id]);
 }
 
-async function aiUpsertCrmDeal(userId, phone, { contactName = '', suggestedStage = 'new', estimatedValue = 0, productInterest = '' }) {
+async function aiUpsertCrmDeal(userId, phone, { contactName = '', suggestedStage = 'new', estimatedValue = 0, productInterest = '', nextFollowupAt = null }) {
     if (!CRM_STAGES.includes(suggestedStage)) suggestedStage = 'new';
     const existing = await getCrmDealByPhone(userId, phone);
 
@@ -1016,7 +1016,8 @@ async function aiUpsertCrmDeal(userId, phone, { contactName = '', suggestedStage
             stage: suggestedStage,
             dealValue: estimatedValue || 0,
             productInterest,
-            source: 'whatsapp (AI)'
+            source: 'whatsapp (AI)',
+            nextFollowupAt
         });
         await runSql(
             'UPDATE crm_deals SET ai_suggested_stage = $1, ai_estimated_value = $2 WHERE user_id = $3 AND id = $4',
@@ -1038,9 +1039,10 @@ async function aiUpsertCrmDeal(userId, phone, { contactName = '', suggestedStage
             ai_suggested_stage = $3,
             ai_estimated_value = $4,
             deal_value         = CASE WHEN COALESCE(deal_value, 0) = 0 AND $5 > 0 THEN $6 ELSE deal_value END,
+            next_followup_at   = COALESCE($7, next_followup_at),
             updated_at         = CURRENT_TIMESTAMP
-         WHERE user_id = $7 AND phone = $8`,
-        [contactName, productInterest, suggestedStage, estimatedValue || 0, estimatedValue || 0, estimatedValue || 0, userId, phone]
+         WHERE user_id = $8 AND phone = $9`,
+        [contactName, productInterest, suggestedStage, estimatedValue || 0, estimatedValue || 0, estimatedValue || 0, nextFollowupAt, userId, phone]
     );
     return getCrmDealByPhone(userId, phone);
 }
@@ -1350,11 +1352,15 @@ async function countOverlappingAppointments(userId, startAt, endAt, excludeId = 
     return row ? (parseInt(row.count, 10) || 0) : 0;
 }
 
-async function listAppointments(userId, { status = null, fromAt = null, toAt = null, limit = 500 } = {}) {
+async function listAppointments(userId, { phone = null, status = null, fromAt = null, toAt = null, limit = 500 } = {}) {
     let sql = 'SELECT * FROM appointments WHERE user_id = $1';
     const params = [userId];
     let idx = 2;
 
+    if (phone) {
+        sql += ` AND phone = $${idx++}`;
+        params.push(phone);
+    }
     if (status) {
         sql += ` AND status = $${idx++}`;
         params.push(status);
@@ -1409,6 +1415,38 @@ async function createAppointment(userId, { phone, contactName = '', startAt, end
 
 async function getAppointmentById(userId, id) {
     return queryGet('SELECT * FROM appointments WHERE id = $1 AND user_id = $2', [id, userId]);
+}
+
+async function updateAppointment(userId, id, { startAt, endAt, notes = null, calendarEventId = null }) {
+    return transaction(async (tx) => {
+        await tx.query('SELECT pg_advisory_xact_lock($1)', [userId]);
+        const conflictRow = await tx.query(
+            `SELECT COUNT(*) as count FROM appointments
+             WHERE user_id = $1 AND id != $2 AND status = 'confirmed' AND start_at < $3 AND end_at > $4`,
+            [userId, id, endAt, startAt]
+        );
+        if (parseInt(conflictRow.rows[0].count, 10) > 0) {
+            return null; // Slot already booked
+        }
+
+        const sets = ['start_at = $1', 'end_at = $2'];
+        const params = [startAt, endAt];
+        let idx = 3;
+        if (notes !== null) {
+            sets.push(`notes = $${idx++}`);
+            params.push(notes);
+        }
+        if (calendarEventId !== null) {
+            sets.push(`calendar_event_id = $${idx++}`);
+            params.push(calendarEventId);
+        }
+        params.push(userId, id);
+        const res = await tx.query(
+            `UPDATE appointments SET ${sets.join(', ')} WHERE user_id = $${idx++} AND id = $${idx++} RETURNING *`,
+            params
+        );
+        return res.rows[0];
+    });
 }
 
 async function cancelAppointment(userId, id) {
@@ -1604,6 +1642,8 @@ module.exports = {
     listAppointments,
     countAppointments,
     createAppointment,
+    updateAppointment,
     getAppointmentById,
-    cancelAppointment
+    cancelAppointment,
+    runSql
 };

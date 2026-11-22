@@ -257,5 +257,41 @@ describe('Product Images Feature Test Suite', () => {
                 .get('/api/products/images/..%2F..%2Fetc%2Fpasswd');
             expect([400, 404]).toContain(res.status);
         });
+
+        test('POST /api/products adds product to catalog and GET retrieves it', async () => {
+            const createRes = await request(app)
+                .post('/api/products')
+                .set('Authorization', 'Bearer valid-token')
+                .send({
+                    name: 'Test Consultation',
+                    price: '₹1,500',
+                    category: 'Consulting',
+                    description: 'One hour advisory session',
+                    url: 'https://example.com/consult'
+                });
+
+            expect(createRes.status).toBe(200);
+            expect(createRes.body.success).toBe(true);
+            expect(createRes.body.data.id).toBeDefined();
+            expect(createRes.body.data.name).toBe('Test Consultation');
+            expect(createRes.body.data.image_path).toBe('');
+
+            const prodId = createRes.body.data.id;
+
+            const listRes = await request(app)
+                .get('/api/products')
+                .set('Authorization', 'Bearer valid-token');
+
+            expect(listRes.status).toBe(200);
+            expect(listRes.body.success).toBe(true);
+            const found = listRes.body.data.find(p => p.id === prodId);
+            expect(found).toBeDefined();
+            expect(found.name).toBe('Test Consultation');
+
+            // Cleanup
+            await request(app)
+                .delete(`/api/products/${prodId}`)
+                .set('Authorization', 'Bearer valid-token');
+        });
     });
 });

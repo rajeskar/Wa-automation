@@ -3031,3 +3031,10 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.015em; }
         transition-duration: 0.01ms !important;
     }
 }
+
+/* ─── Hide Contacts section completely from frontend ────────── */
+#nav-contacts,
+#section-contacts,
+[data-goto="contacts"] {
+    display: none !important;
+}

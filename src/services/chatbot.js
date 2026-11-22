@@ -81,11 +81,11 @@ function ruleMatches(rule, text) {
     if (keyword === '') return false;
 
     switch (rule.match_type) {
-        case 'exact':      return text === keyword || text.replace(/[!?,.]/g, '').trim() === keyword;
-        case 'contains':   return text.includes(keyword);
+        case 'exact': return text === keyword || text.replace(/[!?,.]/g, '').trim() === keyword;
+        case 'contains': return text.includes(keyword);
         case 'startswith': return text.startsWith(keyword);
-        case 'regex':      return safeRegexTest(rule.trigger_keyword, text);
-        default:           return false;
+        case 'regex': return safeRegexTest(rule.trigger_keyword, text);
+        default: return false;
     }
 }
 

@@ -10,8 +10,9 @@
 const express = require('express');
 const router = express.Router();
 
-const { getSettings, saveSettings, getAvailableSlots, bookAppointment, cancelAppointment } = require('../services/availability');
+const { getSettings, saveSettings, getAvailableSlots, bookAppointment, cancelAppointment, rescheduleAppointment } = require('../services/availability');
 const { listAppointments, countAppointments, assertPersistable } = require('../services/database');
+const { formatInZone } = require('../utils/tz');
 const { asyncHandler } = require('../utils/errors');
 const { perUser } = require('../middleware/rateLimit');
 const { ValidationError, requireId, normalizePhone, optionalString, LIMITS } = require('../utils/validate');
@@ -64,13 +65,26 @@ router.get('/slots', asyncHandler(async (req, res) => {
 
 // ─── Appointment list ───────────────────────────────────────────
 router.get('/', asyncHandler(async (req, res) => {
-    const status = req.query.status === 'cancelled' ? 'cancelled' : req.query.status === 'confirmed' ? 'confirmed' : null;
+    const allowed = ['confirmed', 'cancelled', 'rescheduled', 'completed'];
+    const status = allowed.includes(req.query.status) ? req.query.status : null;
     const appointments = await listAppointments(req.user.id, { status });
     const total = await countAppointments(req.user.id);
+    const settings = await getSettings(req.user.id);
+    const formatted = appointments.map(a => {
+        const start = new Date(a.start_at);
+        const end = new Date(a.end_at);
+        const isPast = end < new Date();
+        return {
+            ...a,
+            isPast,
+            formattedStart: formatInZone(start, settings.timezone),
+            formattedEnd: formatInZone(end, settings.timezone)
+        };
+    });
     res.json({
         success: true,
         data: {
-            appointments,
+            appointments: formatted,
             total
         }
     });
@@ -106,6 +120,26 @@ router.delete('/:id', writeLimiter, asyncHandler(async (req, res) => {
         return res.status(409).json({ success: false, error: 'That appointment was not found, or is already cancelled.' });
     }
     res.json({ success: true });
+}));
+
+router.post('/:id/reschedule', writeLimiter, requireDurableWrite, asyncHandler(async (req, res) => {
+    const id = requireId(req.params.id, 'appointment id');
+    const body = req.body || {};
+    if (!body.startIso) throw new ValidationError('startIso is required.', 'startIso');
+    try {
+        const appt = await rescheduleAppointment(req.user.id, {
+            id,
+            newStartIso: body.startIso,
+            notes: body.notes,
+            source: 'dashboard'
+        });
+        res.json({ success: true, data: appt });
+    } catch (err) {
+        if (['SLOT_TAKEN', 'INVALID_SLOT', 'SLOT_IN_PAST', 'NO_APPOINTMENT'].includes(err.code)) {
+            return res.status(409).json({ success: false, error: err.message, code: err.code });
+        }
+        throw err;
+    }
 }));
 
 module.exports = router;
