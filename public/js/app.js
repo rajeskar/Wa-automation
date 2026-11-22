@@ -562,7 +562,7 @@ function renderLeadCard(lead) {
 
             ${lead.next_action ? `
                 <div class="lead-next-action">
-                    <strong>${Icon('corner-down-right', 'icon-inline')}Next action:</strong> ${escapeHtml(lead.next_action)}
+                    <strong>${/appointment|booking|scheduled/i.test(lead.next_action) ? Icon('calendar-clock', 'icon-inline') : Icon('corner-down-right', 'icon-inline')}Next action:</strong> ${escapeHtml(lead.next_action)}
                 </div>` : ''}
 
             <div class="lead-card-footer">
@@ -1523,12 +1523,15 @@ async function analyzeBusiness() {
 // ═══════════════════════════════════════════════════════════
 //  CHATBOT RULES
 // ═══════════════════════════════════════════════════════════
+let chatbotRulesCache = [];
+
 async function loadChatbotRules() {
     clearErrorBanner('chatbotError');
     showSkeleton('rulesSkeleton');
     try {
         const rules = await api('/api/chatbot/rules');
         hideSkeleton('rulesSkeleton');
+        chatbotRulesCache = rules || [];
         const container = document.getElementById('rulesList');
 
         if (rules.length === 0) {
@@ -1551,12 +1554,21 @@ async function loadChatbotRules() {
                     </div>
                     <div class="rule-response">${escapeHtml(rule.response_text)}</div>
                     <div class="rule-meta">
-                        <span>Priority: ${rule.priority}</span>
+                        <span><strong>Priority:</strong> ${rule.priority}/100</span>
                         <span aria-hidden="true">•</span>
                         <span>Hits: ${rule.hit_count}</span>
                     </div>
                 </div>
                 <div class="rule-actions">
+                    <button
+                        class="btn btn-sm btn-secondary"
+                        data-action="edit-rule"
+                        data-id="${rule.id}"
+                        title="Edit rule"
+                        aria-label="Edit rule: ${escapeHtml(rule.trigger_keyword)}"
+                        type="button">
+                        ${Icon('edit-2')}
+                    </button>
                     <button
                         class="btn btn-sm btn-secondary"
                         data-action="toggle-rule"
@@ -1586,6 +1598,30 @@ async function loadChatbotRules() {
     }
 }
 
+function startEditRule(id) {
+    const rule = chatbotRulesCache.find(r => r.id === id);
+    if (!rule) return;
+    document.getElementById('editingRuleId').value = rule.id;
+    document.getElementById('ruleTrigger').value = rule.trigger_keyword;
+    document.getElementById('ruleMatchType').value = rule.match_type;
+    document.getElementById('rulePriority').value = Math.min(100, Math.max(1, parseInt(rule.priority, 10) || 10));
+    document.getElementById('ruleResponse').value = rule.response_text;
+    document.getElementById('ruleFormTitle').textContent = `Edit Rule #${rule.id}`;
+    document.getElementById('ruleSubmitBtn').textContent = 'Save Changes';
+    document.getElementById('cancelRuleEditBtn').style.display = '';
+    document.getElementById('cardRuleForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('ruleTrigger')?.focus();
+}
+
+function cancelEditRule() {
+    document.getElementById('editingRuleId').value = '';
+    document.getElementById('addRuleForm').reset();
+    document.getElementById('rulePriority').value = '10';
+    document.getElementById('ruleFormTitle').textContent = 'Add New Rule';
+    document.getElementById('ruleSubmitBtn').textContent = 'Add Rule';
+    document.getElementById('cancelRuleEditBtn').style.display = 'none';
+}
+
 async function toggleRule(id, newState) {
     try {
         await api(`/api/chatbot/rules/${id}`, {
@@ -1594,6 +1630,7 @@ async function toggleRule(id, newState) {
         });
         showToast(`Rule ${newState ? 'enabled' : 'disabled'}`, 'success');
         loadChatbotRules();
+        loadDashboard().catch(() => {});
     } catch (err) {
         showToast('Failed to update rule', 'error');
     }
@@ -1604,7 +1641,11 @@ async function deleteRule(id) {
     try {
         await api(`/api/chatbot/rules/${id}`, { method: 'DELETE' });
         showToast('Rule deleted', 'success');
+        if (document.getElementById('editingRuleId')?.value == id) {
+            cancelEditRule();
+        }
         loadChatbotRules();
+        loadDashboard().catch(() => {});
     } catch (err) {
         showToast('Failed to delete rule', 'error');
     }
@@ -1632,15 +1673,21 @@ async function testChatbot() {
         if (result.matched) {
             resultEl.className = 'test-result matched';
             resultEl.innerHTML = `
-                <strong>${Icon('check-circle', 'icon-inline')}Rule #${result.ruleId} matched!</strong><br>
+                <strong>${Icon('check-circle', 'icon-inline')}Rule #${result.ruleId} matched!</strong> (Priority: ${result.priority || '—'}/100)<br>
                 <strong>Keyword:</strong> "${escapeHtml(result.keyword)}" (${escapeHtml(result.matchType)})<br>
                 <strong>Response:</strong> ${escapeHtml(result.response)}
             `;
         } else {
             resultEl.className = 'test-result no-match';
-            resultEl.innerHTML = result.willSendDefault
-                ? `<strong>${Icon('triangle-alert', 'icon-inline')}No rule matched.</strong> Default reply will be sent:<br>"${escapeHtml(result.defaultReply)}"`
-                : `<strong>${Icon('triangle-alert', 'icon-inline')}No rule matched</strong> and no default reply configured.`;
+            let fallbackNote = '';
+            if (result.willSendAI) {
+                fallbackNote = 'Gemini AI will dynamically generate a response.';
+            } else if (result.willSendDefault) {
+                fallbackNote = `Default reply will be sent: "${escapeHtml(result.defaultReply)}"`;
+            } else {
+                fallbackNote = 'No auto-reply will be sent (no default reply configured).';
+            }
+            resultEl.innerHTML = `<strong>${Icon('triangle-alert', 'icon-inline')}No rule matched.</strong><br>${fallbackNote}`;
         }
     } catch (err) {
         showToast('Test failed', 'error');
@@ -2279,24 +2326,46 @@ async function loadAppointments() {
                     </td>
                 </tr>`;
         } else {
-            tbody.innerHTML = appointments.map(a => `
+            tbody.innerHTML = appointments.map(a => {
+                const isPast = a.isPast !== undefined ? a.isPast : (new Date(a.end_at || a.start_at) < new Date());
+                let displayStatus = a.status;
+                let pillClass = 'active';
+
+                if (a.status === 'rescheduled') {
+                    displayStatus = 'rescheduled';
+                    pillClass = 'pending';
+                } else if (a.status === 'cancelled') {
+                    displayStatus = 'cancelled';
+                    pillClass = 'error';
+                } else if (isPast) {
+                    displayStatus = 'completed';
+                    pillClass = 'paused';
+                } else {
+                    displayStatus = 'confirmed';
+                    pillClass = 'active';
+                }
+
+                const timeText = a.formattedStart || formatDate(a.start_at);
+
+                return `
                 <tr>
                     <td>
                         <strong>${escapeHtml(a.contact_name || a.phone)}</strong>
                         ${a.contact_name ? `<br><small style="color:var(--color-text-secondary)">${escapeHtml(a.phone)}</small>` : ''}
                     </td>
-                    <td style="white-space:nowrap;color:var(--color-text-secondary)">${formatDate(a.start_at)}</td>
+                    <td style="white-space:nowrap;color:var(--color-text-secondary)">${escapeHtml(timeText)}</td>
                     <td>${a.source === 'chatbot' ? Icon('bot', 'icon-inline') + ' Chatbot' : Icon('user', 'icon-inline') + ' Manual'}</td>
                     <td>
-                        <span class="pill pill-${a.status === 'confirmed' ? 'active' : 'error'}">${escapeHtml(a.status)}</span>
+                        <span class="pill pill-${pillClass}">${escapeHtml(displayStatus)}</span>
                     </td>
                     <td>
-                        ${a.status === 'confirmed'
+                        ${(a.status === 'confirmed' && !isPast)
                     ? `<button class="btn btn-sm btn-danger" data-action="cancel-appointment" data-id="${a.id}" aria-label="Cancel appointment" type="button">Cancel</button>`
                     : '—'}
                     </td>
                 </tr>
-            `).join('');
+            `;
+            }).join('');
         }
 
         document.getElementById('apptBookingDisabledNotice').style.display = 'none';
@@ -2806,10 +2875,10 @@ function jsAttr(str) {
 function formatDate(dateStr) {
     if (!dateStr) return '—';
     const d = new Date(dateStr + (dateStr.includes('Z') || dateStr.includes('+') ? '' : 'Z'));
-    if (isNaN(d)) return '—';
+    if (isNaN(d.getTime())) return '—';
     return d.toLocaleDateString('en-IN', {
         day: '2-digit', month: 'short', year: 'numeric',
-        hour: '2-digit', minute: '2-digit'
+        hour: '2-digit', minute: '2-digit', hour12: true
     });
 }
 
@@ -2915,6 +2984,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (action === 'toggle-rule') {
             const nextActive = parseInt(target.dataset.active, 10);
             toggleRule(id, nextActive);
+        } else if (action === 'edit-rule') {
+            startEditRule(id);
         } else if (action === 'delete-rule') {
             deleteRule(id);
         }
@@ -3065,34 +3136,64 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    // ── Add chatbot rule ────────────────────────────────────
+    // ── Add / Edit chatbot rule ─────────────────────────────
+    document.getElementById('cancelRuleEditBtn')?.addEventListener('click', cancelEditRule);
+
     document.getElementById('addRuleForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const trigger_keyword = document.getElementById('ruleTrigger').value.trim();
         const match_type = document.getElementById('ruleMatchType').value;
         const response_text = document.getElementById('ruleResponse').value.trim();
-        const priority = parseInt(document.getElementById('rulePriority').value) || 0;
+        const priorityVal = parseInt(document.getElementById('rulePriority').value, 10);
 
-        if (!trigger_keyword || !response_text) return;
+        if (!trigger_keyword) {
+            showToast('Please enter a trigger keyword', 'error');
+            document.getElementById('ruleTrigger').focus();
+            return;
+        }
 
-        const btn = e.target.querySelector('[type="submit"]');
+        if (!response_text) {
+            showToast('Please enter an auto-reply message', 'error');
+            document.getElementById('ruleResponse').focus();
+            return;
+        }
+
+        if (isNaN(priorityVal) || priorityVal < 1 || priorityVal > 100) {
+            showToast('Priority must be between 1 and 100 (1 - 100)', 'error');
+            document.getElementById('rulePriority').focus();
+            return;
+        }
+
+        const editingId = document.getElementById('editingRuleId')?.value;
+        const isEditing = !!editingId;
+        const btn = document.getElementById('ruleSubmitBtn') || e.target.querySelector('[type="submit"]');
         btn.disabled = true;
-        btn.textContent = 'Adding…';
+        btn.textContent = isEditing ? 'Saving…' : 'Adding…';
 
         try {
-            await api('/api/chatbot/rules', {
-                method: 'POST',
-                body: JSON.stringify({ trigger_keyword, match_type, response_text, priority })
-            });
-            showToast('Rule added successfully!', 'success');
-            document.getElementById('addRuleForm').reset();
-            document.getElementById('rulePriority').value = '5';
+            if (isEditing) {
+                await api(`/api/chatbot/rules/${editingId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ trigger_keyword, match_type, response_text, priority: priorityVal })
+                });
+                showToast('Rule updated successfully!', 'success');
+                cancelEditRule();
+            } else {
+                await api('/api/chatbot/rules', {
+                    method: 'POST',
+                    body: JSON.stringify({ trigger_keyword, match_type, response_text, priority: priorityVal })
+                });
+                showToast('Rule added successfully!', 'success');
+                document.getElementById('addRuleForm').reset();
+                document.getElementById('rulePriority').value = '10';
+            }
             loadChatbotRules();
+            loadDashboard().catch(() => {});
         } catch (err) {
-            showToast('Failed to add rule', 'error');
+            showToast(err.message || 'Failed to save rule', 'error');
         } finally {
             btn.disabled = false;
-            btn.textContent = 'Add Rule';
+            btn.textContent = isEditing ? 'Save Changes' : 'Add Rule';
         }
     });
 

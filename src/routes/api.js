@@ -606,7 +606,7 @@ router.post('/chatbot/rules', writeLimiter, requireDurableWrite, asyncHandler(as
         : requireEnum(body.match_type, RULE_MATCH_TYPES, 'match_type');
     const triggerKeyword = validateRuleTrigger(body.trigger_keyword, matchType);
     const responseText = requireString(body.response_text, 'response_text', { max: LIMITS.RULE_RESPONSE });
-    const priority = clampInt(body.priority, { min: -1000, max: 1000, fallback: 0 });
+    const priority = clampInt(body.priority, { min: 1, max: 100, fallback: 10 });
 
     const current = await countChatbotRules(uid);
     // Plan limit first (an admin-set number), then the platform ceiling that
@@ -663,7 +663,7 @@ router.put('/chatbot/rules/:id', writeLimiter, requireDurableWrite, asyncHandler
         fields.response_text = requireString(body.response_text, 'response_text', { max: LIMITS.RULE_RESPONSE });
     }
     if (body.priority !== undefined) {
-        fields.priority = clampInt(body.priority, { min: -1000, max: 1000, fallback: 0 });
+        fields.priority = clampInt(body.priority, { min: 1, max: 100, fallback: 10 });
     }
     if (body.is_active !== undefined) {
         fields.is_active = (body.is_active === true || body.is_active === 1 || body.is_active === '1') ? 1 : 0;
@@ -758,15 +758,19 @@ router.get('/leads', asyncHandler(async (req, res) => {
     const interest = optionalEnum(req.query.interest, ['interested', 'not_interested', 'neutral', 'unclear'], 'interest');
     const priority = optionalEnum(req.query.priority, ['high', 'medium', 'low'], 'priority');
 
-    const leads = await getLeadAnalyses(uid, { interestStatus: interest || '', priority: priority || '' });
+    const allAnalyses = await getLeadAnalyses(uid);
     const stats = await getLeadStats(uid);
     // Conversations that exist but haven't been analyzed yet (or have new messages)
     const phones = await getConversationPhones(uid);
-    const leadByPhone = new Map(leads.map(l => [l.phone, l]));
+    const leadByPhone = new Map(allAnalyses.map(l => [l.phone, l]));
     const pending = phones.filter(p => {
         const existing = leadByPhone.get(p.phone);
         return !existing || existing.message_count < p.message_count;
     }).map(p => ({ phone: p.phone, contact_name: p.contact_name, message_count: p.message_count }));
+
+    const leads = (interest || priority)
+        ? await getLeadAnalyses(uid, { interestStatus: interest || '', priority: priority || '' })
+        : allAnalyses;
 
     res.json({ success: true, data: { leads, stats, pending } });
 }));
@@ -788,26 +792,26 @@ router.post('/leads/analyze/:phone', aiLimiter, withAiSlot(async (req, res) => {
 
 // Analyze all conversations (skips up-to-date ones unless ?force=true)
 router.post('/leads/analyze-all', aiLimiter, withAiSlot(async (req, res) => {
-      const force = req.query.force === 'true' || req.body?.force === true;
-      // Absolute deadline for the entire batch (default 2 minutes, max 5 minutes).
-      // Without a cap a client could pass ?deadlineMs=999999999 and hold an AI
-      // concurrency slot occupied for days, starving other tenants.
-      const deadlineMs = Math.min(
-          parseInt(req.query.deadlineMs, 10) || 120000,
-          5 * 60 * 1000  // hard ceiling: 5 minutes
-      );
-      const results = await analyzeAllConversations(req.user.id, !force, deadlineMs);
-      res.json({
-          success: true,
-          data: {
-              analyzed: results.analyzed.length,
-              skipped: results.skipped.length,
-              failed: results.failed,
-              aborted: results.aborted,
-              remaining: results.remaining
-          }
-      });
-  }));
+    const force = req.query.force === 'true' || req.body?.force === true;
+    // Absolute deadline for the entire batch (default 2 minutes, max 5 minutes).
+    // Without a cap a client could pass ?deadlineMs=999999999 and hold an AI
+    // concurrency slot occupied for days, starving other tenants.
+    const deadlineMs = Math.min(
+        parseInt(req.query.deadlineMs, 10) || 120000,
+        5 * 60 * 1000  // hard ceiling: 5 minutes
+    );
+    const results = await analyzeAllConversations(req.user.id, !force, deadlineMs);
+    res.json({
+        success: true,
+        data: {
+            analyzed: results.analyzed.length,
+            skipped: results.skipped.length,
+            failed: results.failed,
+            aborted: results.aborted,
+            remaining: results.remaining
+        }
+    });
+}));
 
 // Delete a saved analysis
 router.delete('/leads/:id', writeLimiter, asyncHandler(async (req, res) => {
@@ -941,13 +945,13 @@ router.put('/products/:id', writeLimiter, requireDurableWrite, asyncHandler(asyn
     if (!existing) return res.status(404).json({ success: false, error: 'Product not found' });
 
     const fields = {};
-    if (body.name !== undefined)        fields.name = sanitizeSpreadsheetCell(requireString(body.name, 'name', { max: LIMITS.PRODUCT_NAME }));
+    if (body.name !== undefined) fields.name = sanitizeSpreadsheetCell(requireString(body.name, 'name', { max: LIMITS.PRODUCT_NAME }));
     if (body.description !== undefined) fields.description = optionalString(body.description, 'description', LIMITS.PRODUCT_DESCRIPTION);
-    if (body.price !== undefined)       fields.price = optionalString(body.price, 'price', LIMITS.PRODUCT_PRICE);
-    if (body.category !== undefined)    fields.category = optionalString(body.category, 'category', LIMITS.PRODUCT_CATEGORY);
-    if (body.url !== undefined)         fields.url = validateProductUrl(body.url);
-    if (body.image_path !== undefined)  fields.image_path = await validateProductImageRef(body.image_path);
-    if (body.is_active !== undefined)   fields.is_active = (body.is_active === true || body.is_active === 1 || body.is_active === '1') ? 1 : 0;
+    if (body.price !== undefined) fields.price = optionalString(body.price, 'price', LIMITS.PRODUCT_PRICE);
+    if (body.category !== undefined) fields.category = optionalString(body.category, 'category', LIMITS.PRODUCT_CATEGORY);
+    if (body.url !== undefined) fields.url = validateProductUrl(body.url);
+    if (body.image_path !== undefined) fields.image_path = await validateProductImageRef(body.image_path);
+    if (body.is_active !== undefined) fields.is_active = (body.is_active === true || body.is_active === 1 || body.is_active === '1') ? 1 : 0;
 
     const updated = await updateProduct(req.user.id, id, fields);
     if (!updated) return res.status(404).json({ success: false, error: 'Product not found' });
@@ -1068,11 +1072,11 @@ router.put('/crm/deals/:id', writeLimiter, requireDurableWrite, asyncHandler(asy
     if (!existing) return res.status(404).json({ success: false, error: 'Deal not found' });
 
     const fields = {};
-    if (body.contact_name !== undefined)     fields.contact_name = sanitizeSpreadsheetCell(optionalString(body.contact_name, 'contact_name', LIMITS.CONTACT_NAME));
-    if (body.stage !== undefined)            fields.stage = requireEnum(body.stage, CRM_STAGES, 'stage');
-    if (body.deal_value !== undefined)       fields.deal_value = clampNumber(body.deal_value);
+    if (body.contact_name !== undefined) fields.contact_name = sanitizeSpreadsheetCell(optionalString(body.contact_name, 'contact_name', LIMITS.CONTACT_NAME));
+    if (body.stage !== undefined) fields.stage = requireEnum(body.stage, CRM_STAGES, 'stage');
+    if (body.deal_value !== undefined) fields.deal_value = clampNumber(body.deal_value);
     if (body.product_interest !== undefined) fields.product_interest = optionalString(body.product_interest, 'product_interest', LIMITS.CRM_PRODUCT_INTEREST);
-    if (body.notes !== undefined)            fields.notes = sanitizeSpreadsheetCell(optionalString(body.notes, 'notes', LIMITS.CRM_NOTES));
+    if (body.notes !== undefined) fields.notes = sanitizeSpreadsheetCell(optionalString(body.notes, 'notes', LIMITS.CRM_NOTES));
     if (body.next_followup_at !== undefined) {
         fields.next_followup_at = body.next_followup_at ? toSqliteUtc(body.next_followup_at, 'next_followup_at') : null;
     }
@@ -1084,7 +1088,7 @@ router.put('/crm/deals/:id', writeLimiter, requireDurableWrite, asyncHandler(asy
     }
 
     if (fields.contact_name !== undefined && fields.contact_name && fields.contact_name !== existing.contact_name) {
-        await upsertContact(uid, existing.phone, fields.contact_name).catch(() => {});
+        await upsertContact(uid, existing.phone, fields.contact_name).catch(() => { });
     }
 
     res.json({ success: true, data: updated });

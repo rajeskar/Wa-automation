@@ -77,11 +77,11 @@ async function isOverPlanLimit(userId) {
  * still run through the same bounded matcher here.
  */
 function ruleMatches(rule, text) {
-    const keyword = String(rule.trigger_keyword || '').toLowerCase();
+    const keyword = String(rule.trigger_keyword || '').toLowerCase().trim();
     if (keyword === '') return false;
 
     switch (rule.match_type) {
-        case 'exact':      return text === keyword;
+        case 'exact':      return text === keyword || text.replace(/[!?,.]/g, '').trim() === keyword;
         case 'contains':   return text.includes(keyword);
         case 'startswith': return text.startsWith(keyword);
         case 'regex':      return safeRegexTest(rule.trigger_keyword, text);
@@ -288,6 +288,10 @@ async function _processMessageInternal(userId, phone, messageText, contactName =
         let response = rule.response_text;
         response = response.replace(/\{name\}/gi, contactName || 'there');
         response = response.replace(/\{phone\}/gi, phone);
+        if (/\{business_name\}/i.test(response)) {
+            const bizName = (await getSetting(userId, 'business_name')) || 'our store';
+            response = response.replace(/\{business_name\}/gi, bizName);
+        }
 
         await safeReply(client, phone, response, msg);
         await logMessage(userId, { phone, contactName, direction: 'outgoing', body: response });
@@ -338,23 +342,10 @@ function maskPhone(phone) {
 
 // ─── Test a message against rules without sending ───────────
 async function testMessage(userId, messageText) {
-    const aiEnabled = await getSetting(userId, 'ai_enabled');
-    const aiMode = (await getSetting(userId, 'ai_mode')) || 'ai_first';
-
-    if (aiEnabled === 'true' && aiMode === 'ai_first') {
-        return {
-            matched: true,
-            ruleId: 'ai_persona',
-            keyword: 'AI Persona Mode',
-            matchType: 'dynamic_ai',
-            response: 'Gemini AI will dynamically generate a natural, conversational response acting as you.'
-        };
-    }
-
-    const text = String(messageText).trim().toLowerCase();
+    const text = String(messageText || '').trim().toLowerCase();
     const rules = await getChatbotRules(userId, true);
 
-    // Same matcher as the live path — see ruleMatches.
+    // Test active keyword rules in priority order (highest priority first)
     for (const rule of rules) {
         if (!ruleMatches(rule, text)) continue;
         return {
@@ -362,24 +353,20 @@ async function testMessage(userId, messageText) {
             ruleId: rule.id,
             keyword: rule.trigger_keyword,
             matchType: rule.match_type,
+            priority: rule.priority,
             response: rule.response_text
         };
     }
 
-    if (aiEnabled === 'true') {
-        return {
-            matched: false,
-            willSendDefault: false,
-            willSendAI: true,
-            defaultReply: 'Gemini AI will generate a dynamic response based on your System Prompt.'
-        };
-    }
-
+    const aiEnabled = await getSetting(userId, 'ai_enabled');
+    const aiMode = (await getSetting(userId, 'ai_mode')) || 'ai_first';
     const defaultReply = await getSetting(userId, 'default_reply');
+
     return {
         matched: false,
+        willSendAI: aiEnabled === 'true',
+        aiMode,
         willSendDefault: !!defaultReply,
-        willSendAI: false,
         defaultReply: defaultReply || null
     };
 }
