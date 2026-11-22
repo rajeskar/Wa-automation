@@ -9,7 +9,7 @@
         content="Manage your WhatsApp Business automation — chatbot rules, contacts, scheduled messages and analytics.">
     <meta name="theme-color" content="#0D4530">
     <link rel="icon" type="image/png" href="/api/branding/logo">
-    <link rel="stylesheet" href="css/style.css?v=20261120_v7">
+    <link rel="stylesheet" href="css/style.css?v=20261122_nocontacts">
     <script src="js/branding.js?v=20261120_v5"></script>
 </head>
 
@@ -57,7 +57,8 @@
                 <span class="nav-icon" data-icon="bot" aria-hidden="true"></span>
                 <span class="nav-label">Chatbot Rules</span>
             </a>
-            <a href="#" class="nav-item" data-section="contacts" id="nav-contacts" role="menuitem">
+            <a href="#" class="nav-item" data-section="contacts" id="nav-contacts" role="menuitem"
+                style="display:none !important">
                 <span class="nav-icon" data-icon="users" aria-hidden="true"></span>
                 <span class="nav-label">Contacts</span>
             </a>
@@ -90,7 +91,7 @@
     <!-- ── Top Bar (desktop) ── -->
     <header class="topbar" id="topbar" role="banner">
         <div class="topbar-search">
-            <input type="search" id="globalSearch" placeholder="Search messages, contacts…" aria-label="Global search">
+            <input type="search" id="globalSearch" placeholder="Search messages, leads…" aria-label="Global search">
         </div>
         <div class="topbar-spacer"></div>
         <div class="topbar-actions">
@@ -234,7 +235,8 @@
                 <!-- ── Workspace ── -->
                 <div class="stat-group-title"><span data-icon="settings" aria-hidden="true"></span> Workspace</div>
                 <div class="stats-grid" role="list" aria-label="Workspace status">
-                    <div class="stat-card stat-clickable" role="listitem" data-goto="contacts" title="Open Contacts">
+                    <div class="stat-card stat-clickable" role="listitem" data-goto="contacts" title="Open Contacts"
+                        style="display:none !important">
                         <div class="stat-icon contacts" data-icon="users" aria-hidden="true"></div>
                         <div class="stat-info">
                             <span class="stat-value" id="valContacts">0</span>
@@ -610,7 +612,8 @@
         </section>
 
         <!-- ── CONTACTS ── -->
-        <section class="section" id="section-contacts" aria-labelledby="contacts-heading">
+        <section class="section" id="section-contacts" aria-labelledby="contacts-heading"
+            style="display:none !important">
             <div class="page-inner">
                 <div class="section-header">
                     <h1 id="contacts-heading">Contacts</h1>
@@ -817,14 +820,20 @@
                                 <input type="text" id="apptContactName" placeholder="e.g. Priya Sharma">
                             </div>
                         </div>
-                        <div class="form-group">
-                            <label for="apptSlotSelect">Available Slot</label>
-                            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-                                <select id="apptSlotSelect" style="flex:1;min-width:220px">
-                                    <option value="">Loading available slots…</option>
-                                </select>
-                                <button class="btn btn-secondary btn-sm" id="apptRefreshSlotsBtn"
-                                    type="button">Refresh</button>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="apptDateSelect">Appointment Date</label>
+                                <input type="date" id="apptDateSelect" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="apptSlotSelect">Available Time Slot</label>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                                    <select id="apptSlotSelect" style="flex:1;min-width:200px">
+                                        <option value="">Select a date to view slots…</option>
+                                    </select>
+                                    <button class="btn btn-secondary btn-sm" id="apptRefreshSlotsBtn"
+                                        type="button">Refresh</button>
+                                </div>
                             </div>
                         </div>
                         <div class="form-group">
@@ -1716,7 +1725,7 @@
 
     <script src="js/chart.umd.min.js"></script>
     <script src="js/icons.js?v=20261120_v5"></script>
-    <script src="js/app.js?v=20261015_5"></script>
+    <script src="js/app.js?v=20261122_nocontacts"></script>
 </body>
 
 </html>

@@ -49,11 +49,15 @@ router.put('/settings', writeLimiter, requireDurableWrite, asyncHandler(async (r
 
 // ─── Slot preview (dashboard + manual booking form) ────────────
 router.get('/slots', asyncHandler(async (req, res) => {
+    const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date.trim())
+        ? req.query.date.trim()
+        : null;
     const daysAhead = req.query.daysAhead ? parseInt(req.query.daysAhead, 10) : undefined;
     const maxResults = req.query.maxResults ? parseInt(req.query.maxResults, 10) : undefined;
     const data = await getAvailableSlots(req.user.id, {
+        date,
         daysAhead: Number.isFinite(daysAhead) ? daysAhead : undefined,
-        maxResults: Number.isFinite(maxResults) ? maxResults : undefined
+        maxResults: Number.isFinite(maxResults) ? maxResults : (date ? 100 : undefined)
     });
     res.json({ success: true, data });
 }));

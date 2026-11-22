@@ -400,22 +400,15 @@ async function deleteUserAccountOnly(id) {
 }
 
 async function getUserStats(userId) {
-    const messages = (await queryGet('SELECT COUNT(*) as count FROM messages WHERE user_id = $1', [userId])).count;
+    const messages = (await queryGet('SELECT COUNT(*) as count FROM messages WHERE user_id = $1', [userId]))?.count;
     const messagesThisMonth = (await queryGet(
         "SELECT COUNT(*) as count FROM messages WHERE user_id = $1 AND direction = 'outgoing' AND created_at >= date_trunc('month', CURRENT_TIMESTAMP)",
         [userId]
-    )).count;
-    const contacts = (await queryGet('SELECT COUNT(*) as count FROM contacts WHERE user_id = $1', [userId])).count;
-    const leads = (await queryGet('SELECT COUNT(*) as count FROM lead_analysis WHERE user_id = $1', [userId])).count;
-    const activeRules = (await queryGet('SELECT COUNT(*) as count FROM chatbot_rules WHERE user_id = $1 AND is_active = 1', [userId])).count;
-    const openDeals = (await queryGet(
-        "SELECT COUNT(*) as count FROM crm_deals WHERE user_id = $1 AND stage IN ('new','contacted','qualified','proposal','negotiation')",
-        [userId]
-    )).count;
-    const pipelineValue = (await queryGet(
-        "SELECT COALESCE(SUM(deal_value), 0) as total FROM crm_deals WHERE user_id = $1 AND stage IN ('new','contacted','qualified','proposal','negotiation')",
-        [userId]
-    )).total;
+    ))?.count;
+    const contacts = (await queryGet('SELECT COUNT(*) as count FROM contacts WHERE user_id = $1', [userId]))?.count;
+    const leads = (await queryGet('SELECT COUNT(*) as count FROM lead_analysis WHERE user_id = $1', [userId]))?.count;
+    const activeRules = (await queryGet('SELECT COUNT(*) as count FROM chatbot_rules WHERE user_id = $1 AND is_active = 1', [userId]))?.count;
+    const crm = await getCrmStats(userId);
 
     return {
         messages: parseInt(messages, 10) || 0,
@@ -423,8 +416,8 @@ async function getUserStats(userId) {
         contacts: parseInt(contacts, 10) || 0,
         leads: parseInt(leads, 10) || 0,
         activeRules: parseInt(activeRules, 10) || 0,
-        openDeals: parseInt(openDeals, 10) || 0,
-        pipelineValue: parseFloat(pipelineValue) || 0
+        openDeals: crm.openDeals,
+        pipelineValue: crm.pipelineValue
     };
 }
 
@@ -1044,7 +1037,7 @@ async function aiUpsertCrmDeal(userId, phone, { contactName = '', suggestedStage
             product_interest   = COALESCE(NULLIF($2, ''), product_interest),
             ai_suggested_stage = $3,
             ai_estimated_value = $4,
-            deal_value         = CASE WHEN deal_value = 0 AND $5 > 0 THEN $6 ELSE deal_value END,
+            deal_value         = CASE WHEN COALESCE(deal_value, 0) = 0 AND $5 > 0 THEN $6 ELSE deal_value END,
             updated_at         = CURRENT_TIMESTAMP
          WHERE user_id = $7 AND phone = $8`,
         [contactName, productInterest, suggestedStage, estimatedValue || 0, estimatedValue || 0, estimatedValue || 0, userId, phone]
@@ -1053,21 +1046,22 @@ async function aiUpsertCrmDeal(userId, phone, { contactName = '', suggestedStage
 }
 
 async function getCrmStats(userId) {
-    const openStages = "('new', 'contacted', 'qualified', 'proposal', 'negotiation')";
-    const openDeals = (await queryGet(`SELECT COUNT(*) as count FROM crm_deals WHERE user_id = $1 AND stage IN ${openStages}`, [userId])).count;
-    const pipelineValue = (await queryGet(`SELECT COALESCE(SUM(deal_value), 0) as total FROM crm_deals WHERE user_id = $1 AND stage IN ${openStages}`, [userId])).total;
-    const wonDeals = (await queryGet("SELECT COUNT(*) as count FROM crm_deals WHERE user_id = $1 AND stage = 'won'", [userId])).count;
-    const wonValue = (await queryGet("SELECT COALESCE(SUM(deal_value), 0) as total FROM crm_deals WHERE user_id = $1 AND stage = 'won'", [userId])).total;
-    const followupsDue = (await queryGet(`SELECT COUNT(*) as count FROM crm_deals
-                                          WHERE user_id = $1 AND next_followup_at IS NOT NULL
-                                            AND next_followup_at <= CURRENT_TIMESTAMP
-                                            AND stage IN ${openStages}`, [userId])).count;
+    const row = await queryGet(`
+        SELECT
+            COUNT(*) FILTER (WHERE stage IN ('new', 'contacted', 'qualified', 'proposal', 'negotiation')) as "openDeals",
+            COALESCE(SUM(deal_value) FILTER (WHERE stage IN ('new', 'contacted', 'qualified', 'proposal', 'negotiation')), 0) as "pipelineValue",
+            COUNT(*) FILTER (WHERE stage = 'won') as "wonDeals",
+            COALESCE(SUM(deal_value) FILTER (WHERE stage = 'won'), 0) as "wonValue",
+            COUNT(*) FILTER (WHERE next_followup_at IS NOT NULL AND next_followup_at <= CURRENT_TIMESTAMP AND stage IN ('new', 'contacted', 'qualified', 'proposal', 'negotiation')) as "followupsDue"
+        FROM crm_deals
+        WHERE user_id = $1
+    `, [userId]);
     return {
-        openDeals: parseInt(openDeals, 10) || 0,
-        pipelineValue: parseFloat(pipelineValue) || 0,
-        wonDeals: parseInt(wonDeals, 10) || 0,
-        wonValue: parseFloat(wonValue) || 0,
-        followupsDue: parseInt(followupsDue, 10) || 0
+        openDeals: parseInt(row?.openDeals, 10) || 0,
+        pipelineValue: parseFloat(row?.pipelineValue) || 0,
+        wonDeals: parseInt(row?.wonDeals, 10) || 0,
+        wonValue: parseFloat(row?.wonValue) || 0,
+        followupsDue: parseInt(row?.followupsDue, 10) || 0
     };
 }
 
@@ -1145,7 +1139,7 @@ async function saveLeadAnalysis(userId, phone, analysis) {
              issue_category, issues, priority, priority_reason, next_action, message_count, last_analyzed_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, CURRENT_TIMESTAMP)
          ON CONFLICT (user_id, phone) DO UPDATE SET
-            contact_name     = EXCLUDED.contact_name,
+            contact_name     = COALESCE(NULLIF(EXCLUDED.contact_name, ''), lead_analysis.contact_name),
             summary          = EXCLUDED.summary,
             interest_status  = EXCLUDED.interest_status,
             interest_score   = EXCLUDED.interest_score,
@@ -1159,7 +1153,7 @@ async function saveLeadAnalysis(userId, phone, analysis) {
             last_analyzed_at = CURRENT_TIMESTAMP
          RETURNING *`,
         [userId, phone, contactName, summary, interestStatus, interestScore, sentiment,
-            issueCategory, JSON.stringify(issues), priority, priorityReason, nextAction, messageCount]
+            issueCategory, JSON.stringify(Array.isArray(issues) ? issues : []), priority, priorityReason, nextAction, messageCount]
     );
     return res.rows[0];
 }
@@ -1209,17 +1203,32 @@ async function getConversationPhones(userId) {
         FROM messages
         WHERE user_id = $1
         GROUP BY phone
-        HAVING SUM(CASE WHEN direction = 'incoming' THEN 1 ELSE 0 END) > 0
+        HAVING SUM(CASE WHEN direction = 'incoming' AND TRIM(COALESCE(body, '')) != '' THEN 1 ELSE 0 END) > 0
         ORDER BY last_message_at DESC
     `, [userId]);
 }
 
+async function countConversationMessages(userId, phone) {
+    const row = await queryGet('SELECT COUNT(*) as count FROM messages WHERE user_id = $1 AND phone = $2', [userId, phone]);
+    return row && row.count != null ? parseInt(row.count, 10) : 0;
+}
+
 async function getLeadStats(userId) {
-    const total = (await queryGet('SELECT COUNT(*) as count FROM lead_analysis WHERE user_id = $1', [userId])).count;
-    const interested = (await queryGet("SELECT COUNT(*) as count FROM lead_analysis WHERE user_id = $1 AND interest_status = 'interested'", [userId])).count;
-    const notInterested = (await queryGet("SELECT COUNT(*) as count FROM lead_analysis WHERE user_id = $1 AND interest_status = 'not_interested'", [userId])).count;
-    const highPriority = (await queryGet("SELECT COUNT(*) as count FROM lead_analysis WHERE user_id = $1 AND priority = 'high'", [userId])).count;
-    return { total, interested, notInterested, highPriority };
+    const row = await queryGet(`
+        SELECT
+            COUNT(*) as total,
+            COUNT(*) FILTER (WHERE interest_status = 'interested') as interested,
+            COUNT(*) FILTER (WHERE interest_status = 'not_interested') as "notInterested",
+            COUNT(*) FILTER (WHERE priority = 'high') as "highPriority"
+        FROM lead_analysis
+        WHERE user_id = $1
+    `, [userId]);
+    return {
+        total: row ? Number(row.total || 0) : 0,
+        interested: row ? Number(row.interested || 0) : 0,
+        notInterested: row ? Number(row.notInterested || 0) : 0,
+        highPriority: row ? Number(row.highPriority || 0) : 0
+    };
 }
 
 // ─── Settings Helpers ───────────────────────────────────────
@@ -1338,7 +1347,7 @@ async function countOverlappingAppointments(userId, startAt, endAt, excludeId = 
         params.push(excludeId);
     }
     const row = await queryGet(sql, params);
-    return row ? row.count : 0;
+    return row ? (parseInt(row.count, 10) || 0) : 0;
 }
 
 async function listAppointments(userId, { status = null, fromAt = null, toAt = null, limit = 500 } = {}) {
@@ -1365,7 +1374,7 @@ async function listAppointments(userId, { status = null, fromAt = null, toAt = n
 
 async function countAppointments(userId) {
     const row = await queryGet("SELECT COUNT(*) as count FROM appointments WHERE user_id = $1 AND status = 'confirmed'", [userId]);
-    return row ? row.count : 0;
+    return row ? (parseInt(row.count, 10) || 0) : 0;
 }
 
 /**
@@ -1384,7 +1393,7 @@ async function createAppointment(userId, { phone, contactName = '', startAt, end
             [userId, endAt, startAt]
         );
 
-        if (conflictRow.rows[0].count > 0) {
+        if (parseInt(conflictRow.rows[0].count, 10) > 0) {
             return null; // Slot already booked
         }
 
@@ -1558,6 +1567,7 @@ module.exports = {
     getLeadAnalyses,
     deleteLeadAnalysis,
     getConversationPhones,
+    countConversationMessages,
     getLeadStats,
     getProducts,
     countProducts,

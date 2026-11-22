@@ -40,7 +40,7 @@ const DEFAULTS = {
 
 const MIN_SLOT_MINUTES = 5;
 const MAX_SLOT_MINUTES = 8 * 60;
-const MAX_DAYS_AHEAD = 30;
+const MAX_DAYS_AHEAD = 365;
 const DEFAULT_DAYS_AHEAD = 7;
 const DEFAULT_MAX_RESULTS = 8;
 // Don't offer a slot starting less than this soon — gives a real business
@@ -95,8 +95,8 @@ async function saveSettings(userId, input) {
     return await getSettings(userId);
 }
 
-/** Every working-hours slot start/end (as UTC Date objects) over the next `daysAhead` days, before any busy/booked filtering. */
-function generateCandidateSlots(settings, { daysAhead = DEFAULT_DAYS_AHEAD, now = new Date() } = {}) {
+/** Every working-hours slot start/end (as UTC Date objects) over the specified date or next `daysAhead` days, before any busy/booked filtering. */
+function generateCandidateSlots(settings, { date = null, daysAhead = DEFAULT_DAYS_AHEAD, now = new Date() } = {}) {
     const [startH, startM] = settings.startTime.split(':').map(Number);
     const [endH, endM] = settings.endTime.split(':').map(Number);
     const dayStartMin = startH * 60 + startM;
@@ -104,24 +104,37 @@ function generateCandidateSlots(settings, { daysAhead = DEFAULT_DAYS_AHEAD, now 
     const stepMin = settings.slotDurationMinutes + settings.bufferMinutes;
     const earliestStart = new Date(now.getTime() + MIN_LEAD_MINUTES * 60000);
 
-    // Anchor on "today" in the business's own timezone, not the server's.
-    const nowParts = utcToZonedParts(now, settings.timezone);
     const slots = [];
 
-    for (let d = 0; d <= daysAhead; d++) {
-        // Walk the date forward by constructing UTC-noon-of-that-day-plus-d
-        // and re-reading its zoned Y/M/D — avoids any local-clock DST edge
-        // cases the naive "add 24h" approach can hit.
-        const dayAnchor = new Date(Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day + d, 12, 0, 0));
+    if (date && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+        const [y, m, d] = date.trim().split('-').map(Number);
+        const dayAnchor = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
         const dayParts = utcToZonedParts(dayAnchor, settings.timezone);
 
-        if (!settings.workingDays.includes(dayParts.weekday)) continue;
+        if (settings.workingDays.includes(dayParts.weekday)) {
+            for (let minuteOfDay = dayStartMin; minuteOfDay + settings.slotDurationMinutes <= dayEndMin; minuteOfDay += stepMin) {
+                const startUtc = zonedWallTimeToUtc(dayParts.year, dayParts.month, dayParts.day, 0, minuteOfDay, settings.timezone);
+                if (startUtc.getTime() < earliestStart.getTime()) continue;
+                const endUtc = new Date(startUtc.getTime() + settings.slotDurationMinutes * 60000);
+                slots.push({ startUtc, endUtc });
+            }
+        }
+    } else {
+        // Anchor on "today" in the business's own timezone, not the server's.
+        const nowParts = utcToZonedParts(now, settings.timezone);
 
-        for (let minuteOfDay = dayStartMin; minuteOfDay + settings.slotDurationMinutes <= dayEndMin; minuteOfDay += stepMin) {
-            const startUtc = zonedWallTimeToUtc(dayParts.year, dayParts.month, dayParts.day, 0, minuteOfDay, settings.timezone);
-            if (startUtc.getTime() < earliestStart.getTime()) continue;
-            const endUtc = new Date(startUtc.getTime() + settings.slotDurationMinutes * 60000);
-            slots.push({ startUtc, endUtc });
+        for (let d = 0; d <= daysAhead; d++) {
+            const dayAnchor = new Date(Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day + d, 12, 0, 0));
+            const dayParts = utcToZonedParts(dayAnchor, settings.timezone);
+
+            if (!settings.workingDays.includes(dayParts.weekday)) continue;
+
+            for (let minuteOfDay = dayStartMin; minuteOfDay + settings.slotDurationMinutes <= dayEndMin; minuteOfDay += stepMin) {
+                const startUtc = zonedWallTimeToUtc(dayParts.year, dayParts.month, dayParts.day, 0, minuteOfDay, settings.timezone);
+                if (startUtc.getTime() < earliestStart.getTime()) continue;
+                const endUtc = new Date(startUtc.getTime() + settings.slotDurationMinutes * 60000);
+                slots.push({ startUtc, endUtc });
+            }
         }
     }
 
@@ -134,15 +147,24 @@ function rangesOverlap(aStart, aEnd, bStart, bEnd) {
 }
 
 /**
- * Live, bookable slots for the next `daysAhead` days: working hours minus
- * whatever's already booked internally and (best-effort) busy on Google
- * Calendar.
+ * Live, bookable slots for the chosen date or the next `daysAhead` days:
+ * working hours minus whatever's already booked internally and (best-effort)
+ * busy on Google Calendar.
  */
-async function getAvailableSlots(userId, { daysAhead = DEFAULT_DAYS_AHEAD, maxResults = DEFAULT_MAX_RESULTS } = {}) {
+async function getAvailableSlots(userId, { date = null, daysAhead = DEFAULT_DAYS_AHEAD, maxResults = null } = {}) {
     const days = Math.min(Math.max(1, Number(daysAhead) || DEFAULT_DAYS_AHEAD), MAX_DAYS_AHEAD);
     const settings = await getSettings(userId);
-    const candidates = generateCandidateSlots(settings, { daysAhead: days });
-    if (candidates.length === 0) return { settings, slots: [] };
+    const candidates = generateCandidateSlots(settings, { date, daysAhead: days });
+
+    let isWorkingDay = true;
+    if (date && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+        const [y, m, d] = date.trim().split('-').map(Number);
+        const dayAnchor = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        const dayParts = utcToZonedParts(dayAnchor, settings.timezone);
+        isWorkingDay = settings.workingDays.includes(dayParts.weekday);
+    }
+
+    if (candidates.length === 0) return { settings, slots: [], isWorkingDay };
 
     const rangeStart = candidates[0].startUtc;
     const rangeEnd = candidates[candidates.length - 1].endUtc;
@@ -165,9 +187,14 @@ async function getAvailableSlots(userId, { daysAhead = DEFAULT_DAYS_AHEAD, maxRe
         return !booked.some(b => rangesOverlap(slot.startUtc, slot.endUtc, b.start, b.end));
     });
 
+    const limit = Number.isFinite(maxResults) && maxResults !== null
+        ? maxResults
+        : (date ? 100 : DEFAULT_MAX_RESULTS);
+
     return {
         settings,
-        slots: free.slice(0, maxResults).map(s => ({
+        isWorkingDay,
+        slots: free.slice(0, limit).map(s => ({
             startIso: s.startUtc.toISOString(),
             endIso: s.endUtc.toISOString(),
             label: formatInZone(s.startUtc, settings.timezone)

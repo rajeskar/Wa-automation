@@ -133,7 +133,8 @@ function buildTools({ bookingEnabled, hasProducts }) {
             parameters: {
                 type: 'OBJECT',
                 properties: {
-                    daysAhead: { type: 'INTEGER', description: 'How many days ahead to search (1-14). Defaults to 7.' }
+                    date: { type: 'STRING', description: 'Specific date to check in YYYY-MM-DD format (e.g. "2026-11-30"). Pass this whenever the customer specifies or asks about a particular date or day.' },
+                    daysAhead: { type: 'INTEGER', description: 'How many days ahead to search (1-30). Defaults to 7 if no specific date is requested.' }
                 }
             }
         });
@@ -192,11 +193,19 @@ async function generateReplyWithTools({ userId, phone, contactName, systemInstru
         let result;
         try {
             if (call.name === 'check_availability') {
-                const daysAhead = Math.min(Math.max(parseInt(call.args && call.args.daysAhead, 10) || 7, 1), 14);
-                const { slots } = await getAvailableSlots(userId, { daysAhead, maxResults: 8 });
+                const date = call.args && typeof call.args.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(call.args.date.trim())
+                    ? call.args.date.trim()
+                    : null;
+                const daysAhead = Math.min(Math.max(parseInt(call.args && call.args.daysAhead, 10) || 7, 1), 30);
+                const { slots, isWorkingDay } = await getAvailableSlots(userId, { date, daysAhead, maxResults: date ? 25 : 8 });
                 result = slots.length
                     ? { slots: slots.map(s => ({ start_iso: s.startIso, label: s.label })) }
-                    : { slots: [], message: 'No open slots found in that window — try a wider search or suggest the customer contact the business directly.' };
+                    : {
+                        slots: [],
+                        message: date
+                            ? (isWorkingDay === false ? `${date} is a closed day for this business (outside working days).` : `No open slots remaining on ${date}.`)
+                            : 'No open slots found in that window — try a wider search or suggest the customer contact the business directly.'
+                    };
             } else if (call.name === 'book_appointment') {
                 try {
                     const appt = await bookAppointment(userId, {

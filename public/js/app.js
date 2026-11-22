@@ -358,7 +358,8 @@ async function loadDashboard() {
         // ── Sales pipeline ──
         const crm = stats.crm || {};
         const cur = stats.currency || '₹';
-        setText('valDashPipeline', `${cur}${(parseFloat(crm.pipelineValue) || 0).toLocaleString('en-IN')}`);
+        const curLocale = cur === '₹' ? 'en-IN' : 'en-US';
+        setText('valDashPipeline', `${cur}${(parseFloat(crm.pipelineValue) || 0).toLocaleString(curLocale)}`);
         animateValue('valDashOpenDeals', crm.openDeals || 0);
         animateValue('valDashWon', crm.wonDeals || 0);
         animateValue('valDashFollowups', crm.followupsDue || 0);
@@ -531,7 +532,11 @@ function renderLeadCard(lead) {
     const priority = PRIORITY_META[lead.priority] || PRIORITY_META.low;
 
     let issues = [];
-    try { issues = JSON.parse(lead.issues || '[]'); } catch (e) { issues = []; }
+    if (Array.isArray(lead.issues)) {
+        issues = lead.issues;
+    } else if (typeof lead.issues === 'string') {
+        try { issues = JSON.parse(lead.issues || '[]'); } catch (e) { issues = []; }
+    }
 
     return `
         <div class="card lead-card" data-phone="${escapeHtml(lead.phone)}">
@@ -572,8 +577,14 @@ function renderLeadCard(lead) {
         </div>`;
 }
 
-async function analyzeLead(phone) {
+async function analyzeLead(phone, btn = null) {
     showToast(`Analyzing conversation with ${phone}…`, 'info');
+    let origHtml = '';
+    if (btn) {
+        btn.disabled = true;
+        origHtml = btn.innerHTML;
+        btn.innerHTML = `<span class="btn-icon" aria-hidden="true">${Icon('hourglass')}</span> Analyzing…`;
+    }
     try {
         await api(`/api/leads/analyze/${encodeURIComponent(phone)}`, { method: 'POST' });
         showToast('Analysis complete!', 'success');
@@ -582,6 +593,11 @@ async function analyzeLead(phone) {
         loadDashboard().catch(() => {});
     } catch (err) {
         showToast(err.message || 'Analysis failed', 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
     }
 }
 
@@ -592,9 +608,10 @@ async function analyzeAllLeads() {
 
     try {
         const result = await api('/api/leads/analyze-all', { method: 'POST' });
-        const failedNote = result.failed.length ? `, ${result.failed.length} failed` : '';
-        showToast(`Analyzed ${result.analyzed} chat(s), ${result.skipped} already up to date${failedNote}.`,
-            result.failed.length ? 'error' : 'success');
+        const failedNote = result.failed?.length ? `, ${result.failed.length} failed` : '';
+        const abortNote = result.aborted ? ` (${result.aborted})` : '';
+        showToast(`Analyzed ${result.analyzed} chat(s), ${result.skipped} already up to date${failedNote}${abortNote}.`,
+            result.failed?.length ? 'error' : 'success');
         loadLeads();
         loadCrm().catch(() => {});
         loadDashboard().catch(() => {});
@@ -626,7 +643,8 @@ let crmDealsCache = [];
 
 function fmtMoney(value) {
     const n = parseFloat(value) || 0;
-    return `${crmCurrency}${n.toLocaleString('en-IN')}`;
+    const locale = crmCurrency === '₹' ? 'en-IN' : 'en-US';
+    return `${crmCurrency}${n.toLocaleString(locale)}`;
 }
 
 // ─── CRM Analytics Charts ───────────────────────────────────
@@ -690,6 +708,7 @@ function renderCrmCharts(a) {
     const stageCounts = OPEN_STAGES.map(s => parseInt(byStage[s]?.count, 10) || 0);
     const stageValues = OPEN_STAGES.map(s => parseFloat(byStage[s]?.value) || 0);
     const cur = a.currency || crmCurrency || '₹';
+    const curLocale = cur === '₹' ? 'en-IN' : 'en-US';
 
     // ── 1. Donut: open deals by stage (ordinal green ramp) ──
     const donutEl = document.getElementById('chartStageDeals');
@@ -730,37 +749,52 @@ function renderCrmCharts(a) {
     // ── 2. Bars: pipeline value by stage (same ordinal ramp) ──
     const barEl = document.getElementById('chartStageValue');
     if (barEl) {
-        crmCharts.stageValue = new Chart(barEl, {
-            type: 'bar',
-            data: {
-                labels: stageLabels,
-                datasets: [{
-                    data: stageValues,
-                    backgroundColor: STAGE_RAMP,
-                    borderRadius: { topLeft: 4, topRight: 4 },
-                    maxBarThickness: 34
-                }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        ...chartTooltipStyle(),
-                        callbacks: { label: (ctx) => ` ${cur}${(ctx.parsed.y || 0).toLocaleString('en-IN')}` }
-                    }
+        if (stageValues.every(v => v === 0)) {
+            barEl.style.display = 'none';
+            let emptyMsg = barEl.parentElement?.querySelector('.chart-empty');
+            if (!emptyMsg && barEl.parentElement) {
+                emptyMsg = document.createElement('p');
+                emptyMsg.className = 'chart-empty';
+                emptyMsg.textContent = 'No deal values entered yet.';
+                barEl.parentElement.appendChild(emptyMsg);
+            }
+            if (emptyMsg) emptyMsg.style.display = '';
+        } else {
+            barEl.style.display = '';
+            const emptyMsg = barEl.parentElement?.querySelector('.chart-empty');
+            if (emptyMsg) emptyMsg.style.display = 'none';
+            crmCharts.stageValue = new Chart(barEl, {
+                type: 'bar',
+                data: {
+                    labels: stageLabels,
+                    datasets: [{
+                        data: stageValues,
+                        backgroundColor: STAGE_RAMP,
+                        borderRadius: { topLeft: 4, topRight: 4 },
+                        maxBarThickness: 34
+                    }]
                 },
-                scales: {
-                    x: { grid: { display: false }, border: { color: CHART_INK.grid } },
-                    y: {
-                        beginAtZero: true,
-                        grid: { color: CHART_INK.grid },
-                        border: { display: false },
-                        ticks: { callback: (v) => cur + (v >= 1000 ? (v / 1000) + 'k' : v), maxTicksLimit: 6 }
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            ...chartTooltipStyle(),
+                            callbacks: { label: (ctx) => ` ${cur}${(ctx.parsed.y || 0).toLocaleString(curLocale)}` }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, border: { color: CHART_INK.grid } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: CHART_INK.grid },
+                            border: { display: false },
+                            ticks: { callback: (v) => cur + (v >= 1000 ? (v / 1000) + 'k' : v), maxTicksLimit: 6 }
+                        }
                     }
                 }
-            }
-        });
+            });
+        }
     }
 
     // ── 3. Donut: lead interest mix ──
@@ -924,7 +958,7 @@ function renderDealCard(deal) {
         <div class="deal-card" data-action="open-deal" data-phone="${escapeHtml(deal.phone)}" role="button" tabindex="0">
             <div class="deal-card-top">
                 <strong>${escapeHtml(deal.contact_name || deal.phone)}</strong>
-                ${deal.deal_value ? `<span class="deal-value">${fmtMoney(deal.deal_value)}</span>` : ''}
+                ${parseFloat(deal.deal_value) > 0 ? `<span class="deal-value">${fmtMoney(deal.deal_value)}</span>` : ''}
             </div>
             ${deal.product_interest ? `<div class="deal-product">${Icon('package', 'icon-inline')}${escapeHtml(deal.product_interest)}</div>` : ''}
             <div class="deal-card-badges">
@@ -973,13 +1007,13 @@ async function openDealModal(phone) {
             `<option value="${s}" ${deal.stage === s ? 'selected' : ''}>${STAGE_META[s].text}</option>`).join('')}
                     </select>
                     ${deal.ai_suggested_stage && deal.ai_suggested_stage !== deal.stage
-                ? `<p class="form-text" style="cursor:pointer;" onclick="document.getElementById('modalDealStage').value = '${escapeHtml(deal.ai_suggested_stage)}'">${Icon('brain', 'icon-inline')}AI suggests: <strong>${escapeHtml(deal.ai_suggested_stage)}</strong> (click to apply)</p>` : ''}
+                ? `<p class="form-text" style="cursor:pointer;" data-action="apply-ai-stage" data-stage="${escapeHtml(deal.ai_suggested_stage)}">${Icon('brain', 'icon-inline')}AI suggests: <strong>${escapeHtml(deal.ai_suggested_stage)}</strong> (click to apply)</p>` : ''}
                 </div>
                 <div class="form-group">
                     <label>Deal Value (${escapeHtml(crmCurrency)})</label>
                     <input type="number" id="modalDealValue" value="${parseFloat(deal.deal_value) || 0}" min="0" step="any">
                     ${deal.ai_estimated_value && !parseFloat(deal.deal_value)
-                ? `<p class="form-text" style="cursor:pointer;" onclick="document.getElementById('modalDealValue').value = '${deal.ai_estimated_value}'">${Icon('brain', 'icon-inline')}AI estimate: ${fmtMoney(deal.ai_estimated_value)} (click to apply)</p>` : ''}
+                ? `<p class="form-text" style="cursor:pointer;" data-action="apply-ai-value" data-value="${deal.ai_estimated_value}">${Icon('brain', 'icon-inline')}AI estimate: ${fmtMoney(deal.ai_estimated_value)} (click to apply)</p>` : ''}
                 </div>
                 <div class="form-group">
                     <label>Product / Service</label>
@@ -2284,20 +2318,42 @@ async function cancelAppointment(id) {
     }
 }
 
-async function loadApptSlotOptions() {
+async function loadApptSlotOptions(customDate = null) {
     const select = document.getElementById('apptSlotSelect');
+    const dateInput = document.getElementById('apptDateSelect');
     if (!select) return;
+
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    if (dateInput) {
+        dateInput.min = todayStr;
+        if (!dateInput.value) {
+            dateInput.value = customDate || todayStr;
+        }
+    }
+
+    const dateToFetch = (typeof customDate === 'string' && customDate)
+        ? customDate
+        : (dateInput && dateInput.value ? dateInput.value : todayStr);
+
     select.innerHTML = '<option value="">Loading available slots…</option>';
     try {
-        const { slots, settings } = await api('/api/appointments/slots?daysAhead=14&maxResults=30');
-        if (!settings.bookingEnabled) {
-            const notice = document.getElementById('apptBookingDisabledNotice');
-            if (notice) notice.style.display = '';
-        }
-        if (slots.length === 0) {
-            select.innerHTML = '<option value="">No open slots in the next 14 days</option>';
+        const { slots, settings, isWorkingDay } = await api(`/api/appointments/slots?date=${encodeURIComponent(dateToFetch)}`);
+        const notice = document.getElementById('apptBookingDisabledNotice');
+        if (notice) notice.style.display = settings.bookingEnabled ? 'none' : '';
+
+        if (isWorkingDay === false) {
+            select.innerHTML = '<option value="">Closed (outside configured working days)</option>';
             return;
         }
+
+        if (!slots || slots.length === 0) {
+            select.innerHTML = '<option value="">No open slots available on this date</option>';
+            return;
+        }
+
         select.innerHTML = slots.map(s => `<option value="${escapeHtml(s.startIso)}">${escapeHtml(s.label)}</option>`).join('');
     } catch (err) {
         select.innerHTML = '<option value="">Could not load slots</option>';
@@ -2885,7 +2941,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const btn = e.target.closest('[data-action="analyze-lead"]');
         if (!btn) return;
         const phone = btn.dataset.phone;
-        if (phone) analyzeLead(phone);
+        if (phone) analyzeLead(phone, btn);
     });
 
     // 8. CRM Kanban Board & Deal Modal
@@ -3196,7 +3252,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeDealModal();
     });
-    document.getElementById('dealModal')?.addEventListener('click', (e) => e.stopPropagation());
+    document.getElementById('dealModal')?.addEventListener('click', (e) => {
+        const stageBtn = e.target.closest('[data-action="apply-ai-stage"]');
+        if (stageBtn) {
+            const el = document.getElementById('modalDealStage');
+            if (el && stageBtn.dataset.stage) el.value = stageBtn.dataset.stage;
+            return;
+        }
+        const valBtn = e.target.closest('[data-action="apply-ai-value"]');
+        if (valBtn) {
+            const el = document.getElementById('modalDealValue');
+            if (el && valBtn.dataset.value) el.value = valBtn.dataset.value;
+            return;
+        }
+        e.stopPropagation();
+    });
 
     // ── Business Setup controls ─────────────────────────────
     document.getElementById('businessForm')?.addEventListener('submit', async (e) => {
@@ -3377,7 +3447,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // ── Manual appointment booking form ─────────────────────
-    document.getElementById('apptRefreshSlotsBtn')?.addEventListener('click', loadApptSlotOptions);
+    document.getElementById('apptDateSelect')?.addEventListener('change', (e) => {
+        loadApptSlotOptions(e.target.value);
+    });
+    document.getElementById('apptRefreshSlotsBtn')?.addEventListener('click', () => {
+        const dateInput = document.getElementById('apptDateSelect');
+        loadApptSlotOptions(dateInput ? dateInput.value : null);
+    });
 
     document.getElementById('apptBookForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
