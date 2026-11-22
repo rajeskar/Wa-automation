@@ -697,7 +697,28 @@ router.post('/chatbot/test', writeLimiter, asyncHandler(async (req, res) => {
 // ─────────────────────────────────────────────────────────────
 router.get('/scheduled', asyncHandler(async (req, res) => {
     const status = optionalEnum(req.query.status, ['pending', 'sending', 'sent', 'failed', 'cancelled'], 'status');
-    res.json({ success: true, data: await getScheduledMessages(req.user.id, status) });
+    const messages = await getScheduledMessages(req.user.id, status);
+    const { getAvailabilitySettings } = require('../services/database');
+    const settings = await getAvailabilitySettings(req.user.id);
+    const timezone = settings?.timezone || 'Asia/Kolkata';
+    const { formatInZone } = require('../utils/tz');
+
+    const enriched = messages.map(m => {
+        let formattedScheduledAt = null;
+        let formattedSentAt = null;
+        try {
+            if (m.scheduled_at) formattedScheduledAt = formatInZone(new Date(m.scheduled_at), timezone);
+        } catch (_) {}
+        try {
+            if (m.sent_at) formattedSentAt = formatInZone(new Date(m.sent_at), timezone);
+        } catch (_) {}
+        return {
+            ...m,
+            formattedScheduledAt,
+            formattedSentAt
+        };
+    });
+    res.json({ success: true, data: enriched });
 }));
 
 router.post('/scheduled', writeLimiter, requireDurableWrite, asyncHandler(async (req, res) => {
@@ -713,11 +734,14 @@ router.post('/scheduled', writeLimiter, requireDurableWrite, asyncHandler(async 
     const phone = normalizePhone(body.phone);
     const text = requireString(body.body, 'body', { max: LIMITS.MESSAGE_BODY });
 
-    // toSqliteUtc returns "YYYY-MM-DD HH:MM:SS" in UTC
-    const scheduledAt = toSqliteUtc(body.scheduled_at, 'scheduled_at');
+    // toSqliteUtc returns "YYYY-MM-DD HH:MM:SS+00" in UTC when includeTz is true
+    const scheduledAt = toSqliteUtc(body.scheduled_at, 'scheduled_at', true);
+
+    const hasTz = scheduledAt.endsWith('+00') || scheduledAt.endsWith('Z');
+    const schedDate = new Date(hasTz ? scheduledAt : scheduledAt.replace(' ', 'T') + 'Z');
 
     // Small grace window for clock skew / time spent filling the form.
-    if (new Date(scheduledAt + 'Z').getTime() < Date.now() - 60000) {
+    if (schedDate.getTime() < Date.now() - 60000) {
         return res.status(400).json({ success: false, error: 'scheduled_at must be in the future.' });
     }
 

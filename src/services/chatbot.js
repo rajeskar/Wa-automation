@@ -81,7 +81,7 @@ function ruleMatches(rule, text) {
     if (keyword === '') return false;
 
     switch (rule.match_type) {
-        case 'exact': return text === keyword || text.replace(/[!?,.]/g, '').trim() === keyword;
+        case 'exact': return text === keyword || text.replace(/[!?,.:;'"\-~#*_]/g, '').trim() === keyword;
         case 'contains': return text.includes(keyword);
         case 'startswith': return text.startsWith(keyword);
         case 'regex': return safeRegexTest(rule.trigger_keyword, text);
@@ -249,7 +249,7 @@ async function _processMessageInternal(userId, phone, messageText, contactName =
     }
 
     const aiEnabled = await getSetting(userId, 'ai_enabled');
-    const aiMode = (await getSetting(userId, 'ai_mode')) || 'ai_first';
+    const aiMode = (await getSetting(userId, 'ai_mode')) || 'rules_first';
 
     // ── 1. AI-FIRST PERSONA MODE ──────
     if (aiEnabled === 'true' && aiMode === 'ai_first') {
@@ -359,7 +359,7 @@ async function testMessage(userId, messageText) {
     }
 
     const aiEnabled = await getSetting(userId, 'ai_enabled');
-    const aiMode = (await getSetting(userId, 'ai_mode')) || 'ai_first';
+    const aiMode = (await getSetting(userId, 'ai_mode')) || 'rules_first';
     const defaultReply = await getSetting(userId, 'default_reply');
 
     return {

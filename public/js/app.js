@@ -2276,7 +2276,7 @@ async function loadScheduled() {
             <tr>
                 <td style="color:var(--color-text-secondary)">${escapeHtml(msg.phone)}</td>
                 <td><span class="msg-truncate">${escapeHtml(msg.body)}</span></td>
-                <td style="white-space:nowrap;color:var(--color-text-secondary)">${formatDate(msg.scheduled_at)}</td>
+                <td style="white-space:nowrap;color:var(--color-text-secondary)">${escapeHtml(msg.formattedScheduledAt || formatDate(msg.scheduled_at))}</td>
                 <td>
                     <span class="pill pill-${msg.status === 'pending' ? 'pending' : msg.status === 'sent' ? 'active' : 'error'}">
                         ${escapeHtml(msg.status)}
@@ -2451,7 +2451,7 @@ async function loadSettings() {
         set('settWelcomeMessage', settings.welcome_message);
         set('settAiEnabled', settings.ai_enabled);
         set('settOwnerName', settings.owner_name);
-        set('settAiMode', settings.ai_mode || 'ai_first');
+        set('settAiMode', settings.ai_mode || 'rules_first');
         set('settAiSystemPrompt', settings.ai_system_prompt);
         const keyInput = document.getElementById('settGeminiApiKey');
         const statusBadge = document.getElementById('settGeminiApiKeyStatus');
@@ -3497,7 +3497,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function toSqliteUtc(datetimeLocalValue) {
         const d = new Date(datetimeLocalValue);
         if (isNaN(d.getTime())) return null;
-        return d.toISOString().slice(0, 19).replace('T', ' ');
+        return d.toISOString();
     }
 
     const schedDateInput = document.getElementById('schedDate');
@@ -3645,7 +3645,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const payload = {
                 ai_enabled: document.getElementById('settAiEnabled')?.checked ? 'true' : 'false',
                 owner_name: document.getElementById('settOwnerName')?.value || '',
-                ai_mode: document.getElementById('settAiMode')?.value || 'ai_first',
+                ai_mode: document.getElementById('settAiMode')?.value || 'rules_first',
                 ai_system_prompt: document.getElementById('settAiSystemPrompt')?.value || ''
             };
 

@@ -163,7 +163,7 @@ const DEFAULT_SETTINGS = {
     default_reply: 'Thank you for your message! I will get back to you shortly. 🙏',
     business_name: '',
     owner_name: '',
-    ai_mode: 'ai_first',
+    ai_mode: 'rules_first',
     away_message: 'I am currently away from my phone right now. I will catch up and reply to you as soon as I am back!',
     away_mode: 'false',
     ai_enabled: 'true',
