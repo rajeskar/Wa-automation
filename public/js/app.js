@@ -589,8 +589,8 @@ async function analyzeLead(phone, btn = null) {
         await api(`/api/leads/analyze/${encodeURIComponent(phone)}`, { method: 'POST' });
         showToast('Analysis complete!', 'success');
         loadLeads();
-        loadCrm().catch(() => {});
-        loadDashboard().catch(() => {});
+        loadCrm().catch(() => { });
+        loadDashboard().catch(() => { });
     } catch (err) {
         showToast(err.message || 'Analysis failed', 'error');
     } finally {
@@ -613,8 +613,8 @@ async function analyzeAllLeads() {
         showToast(`Analyzed ${result.analyzed} chat(s), ${result.skipped} already up to date${failedNote}${abortNote}.`,
             result.failed?.length ? 'error' : 'success');
         loadLeads();
-        loadCrm().catch(() => {});
-        loadDashboard().catch(() => {});
+        loadCrm().catch(() => { });
+        loadDashboard().catch(() => { });
     } catch (err) {
         showToast(err.message || 'Bulk analysis failed', 'error');
     } finally {
@@ -1103,7 +1103,7 @@ async function saveDealFromModal(dealId) {
         showToast('Deal updated', 'success');
         closeDealModal();
         loadCrm();
-        loadDashboard().catch(() => {});
+        loadDashboard().catch(() => { });
     } catch (err) {
         showToast(err.message || 'Failed to update deal', 'error');
     }
@@ -1116,7 +1116,7 @@ async function deleteDealFromModal(dealId) {
         showToast('Deal deleted', 'success');
         closeDealModal();
         loadCrm();
-        loadDashboard().catch(() => {});
+        loadDashboard().catch(() => { });
     } catch (err) {
         showToast('Failed to delete deal', 'error');
     }
@@ -1630,7 +1630,7 @@ async function toggleRule(id, newState) {
         });
         showToast(`Rule ${newState ? 'enabled' : 'disabled'}`, 'success');
         loadChatbotRules();
-        loadDashboard().catch(() => {});
+        loadDashboard().catch(() => { });
     } catch (err) {
         showToast('Failed to update rule', 'error');
     }
@@ -1645,7 +1645,7 @@ async function deleteRule(id) {
             cancelEditRule();
         }
         loadChatbotRules();
-        loadDashboard().catch(() => {});
+        loadDashboard().catch(() => { });
     } catch (err) {
         showToast('Failed to delete rule', 'error');
     }
@@ -2360,8 +2360,8 @@ async function loadAppointments() {
                     </td>
                     <td>
                         ${(a.status === 'confirmed' && !isPast)
-                    ? `<button class="btn btn-sm btn-danger" data-action="cancel-appointment" data-id="${a.id}" aria-label="Cancel appointment" type="button">Cancel</button>`
-                    : '—'}
+                        ? `<button class="btn btn-sm btn-danger" data-action="cancel-appointment" data-id="${a.id}" aria-label="Cancel appointment" type="button">Cancel</button>`
+                        : '—'}
                     </td>
                 </tr>
             `;
@@ -3188,7 +3188,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 document.getElementById('rulePriority').value = '10';
             }
             loadChatbotRules();
-            loadDashboard().catch(() => {});
+            loadDashboard().catch(() => { });
         } catch (err) {
             showToast(err.message || 'Failed to save rule', 'error');
         } finally {
@@ -3339,7 +3339,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('addDealForm').reset();
             document.getElementById('addDealCard').style.display = 'none';
             loadCrm();
-            loadDashboard().catch(() => {});
+            loadDashboard().catch(() => { });
         } catch (err) {
             showToast(err.message || 'Failed to add deal', 'error');
         }

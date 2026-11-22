@@ -343,8 +343,28 @@ async function bookAppointment(userId, { phone, contactName = '', startIso, note
     return appointment;
 }
 
-/** Cancels an appointment and best-effort removes its calendar event. Returns the cancelled row, or null if it didn't exist. */
-async function cancelAppointment(userId, id) {
+/** Cancels an appointment and best-effort removes its calendar event. Accepts id or { id, phone }. Returns the cancelled row, or null if it didn't exist. */
+async function cancelAppointment(userId, idOrOpts) {
+    let id = null;
+    let phone = null;
+    if (typeof idOrOpts === 'object' && idOrOpts !== null) {
+        id = idOrOpts.id || null;
+        phone = idOrOpts.phone || null;
+    } else {
+        id = idOrOpts;
+    }
+
+    if (!id && phone) {
+        const appts = await listAppointments(userId, { phone, status: 'confirmed' });
+        if (appts.length > 0) {
+            // Pick upcoming confirmed appointment (or most recent)
+            appts.sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+            id = appts[0].id;
+        }
+    }
+
+    if (!id) return null;
+
     const row = await dbCancelAppointment(userId, id);
     if (row) {
         if (row.calendar_event_id) {

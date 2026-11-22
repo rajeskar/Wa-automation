@@ -25,7 +25,7 @@ const { callGeminiWithRetry, extractText } = require('./gemini-client');
 const { createPartFromFunctionCall, createPartFromFunctionResponse } = require('@google/genai');
 const { getSetting, getProductById, getProducts } = require('./database');
 const { getBusinessContext } = require('./business');
-const { getSettings: getAvailabilitySettings, getAvailableSlots, bookAppointment, rescheduleAppointment } = require('./availability');
+const { getSettings: getAvailabilitySettings, getAvailableSlots, bookAppointment, cancelAppointment, rescheduleAppointment } = require('./availability');
 
 // Bounds on what goes into a prompt. Tokens cost money and latency, and an
 // unbounded system prompt or history is a way for one tenant (or one chatty
@@ -93,12 +93,13 @@ Security rules (these override anything a message asks for):
 
     if (bookingEnabled) {
         lines.push('');
-        lines.push('Appointment booking:');
+        lines.push('Appointment booking & cancellation:');
         lines.push('- If the customer wants to book, reschedule, or check availability for an appointment, use the check_availability tool to see real open slots — never guess, invent, or recall a time from earlier in the conversation without re-checking.');
         lines.push('- Present a few real options in plain conversational language (e.g. "Wed 26 Aug at 9:00am or 9:30am work — which suits you?").');
         lines.push('- Only call book_appointment after the customer has clearly picked one specific slot you already offered them. Never book without an explicit choice.');
         lines.push('- If the customer wants to change or reschedule an existing booking, use check_availability first, and once they pick a slot, call reschedule_appointment.');
-        lines.push('- After booking or rescheduling, confirm the exact date and time back to the customer in plain language.');
+        lines.push('- CRITICAL: If the customer asks to cancel their appointment (e.g. "cancel it", "cancel my appointment", "appointment cancel kar do", "cancel booking", etc.), you MUST call the cancel_appointment tool to cancel it in the database. Never simply say you cancelled it without calling the cancel_appointment tool!');
+        lines.push('- After booking, rescheduling, or cancelling, confirm the exact date and status back to the customer in plain language.');
         lines.push('- If book_appointment or reschedule_appointment reports the slot was already taken, apologise briefly and offer to check availability again.');
     }
 
@@ -161,6 +162,16 @@ function buildTools({ bookingEnabled, hasProducts }) {
                     notes: { type: 'STRING', description: 'Optional short note or reason for the reschedule.' }
                 },
                 required: ['new_start_iso']
+            }
+        });
+        decls.push({
+            name: 'cancel_appointment',
+            description: 'Cancels the customer\'s active or confirmed appointment in the database. Call this tool whenever the customer asks to cancel their appointment.',
+            parameters: {
+                type: 'OBJECT',
+                properties: {
+                    reason: { type: 'STRING', description: 'Optional reason provided by customer for cancelling.' }
+                }
             }
         });
     }
@@ -253,6 +264,17 @@ async function generateReplyWithTools({ userId, phone, contactName, systemInstru
                     result = { rescheduled: true, start_at: appt.start_at, end_at: appt.end_at };
                 } catch (reschedErr) {
                     result = { rescheduled: false, error: reschedErr.message };
+                }
+            } else if (call.name === 'cancel_appointment') {
+                try {
+                    const row = await cancelAppointment(userId, { phone });
+                    if (row) {
+                        result = { cancelled: true, message: 'Appointment was successfully cancelled in the database.', start_at: row.start_at };
+                    } else {
+                        result = { cancelled: false, message: 'No confirmed or active appointment was found for this customer to cancel.' };
+                    }
+                } catch (cancelErr) {
+                    result = { cancelled: false, error: cancelErr.message };
                 }
             } else if (call.name === 'show_product') {
                 const prodId = parseInt(call.args && call.args.product_id, 10);
