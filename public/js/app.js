@@ -254,7 +254,7 @@ function navigateTo(section) {
     // matches every nav item that has no data-section (the Admin link) and
     // matches no section at all — which highlights Admin and blanks the
     // whole page instead of navigating anywhere.
-    if (!section) return;
+    if (!section || section === 'contacts') section = 'dashboard';
 
     currentSection = section;
 
@@ -578,6 +578,8 @@ async function analyzeLead(phone) {
         await api(`/api/leads/analyze/${encodeURIComponent(phone)}`, { method: 'POST' });
         showToast('Analysis complete!', 'success');
         loadLeads();
+        loadCrm().catch(() => {});
+        loadDashboard().catch(() => {});
     } catch (err) {
         showToast(err.message || 'Analysis failed', 'error');
     }
@@ -594,6 +596,8 @@ async function analyzeAllLeads() {
         showToast(`Analyzed ${result.analyzed} chat(s), ${result.skipped} already up to date${failedNote}.`,
             result.failed.length ? 'error' : 'success');
         loadLeads();
+        loadCrm().catch(() => {});
+        loadDashboard().catch(() => {});
     } catch (err) {
         showToast(err.message || 'Bulk analysis failed', 'error');
     } finally {
@@ -683,8 +687,8 @@ function renderCrmCharts(a) {
     const byStage = {};
     (a.stageBreakdown || []).forEach(r => { byStage[r.stage] = r; });
     const stageLabels = ['New', 'Contacted', 'Qualified', 'Proposal', 'Negotiation'];
-    const stageCounts = OPEN_STAGES.map(s => byStage[s]?.count || 0);
-    const stageValues = OPEN_STAGES.map(s => byStage[s]?.value || 0);
+    const stageCounts = OPEN_STAGES.map(s => parseInt(byStage[s]?.count, 10) || 0);
+    const stageValues = OPEN_STAGES.map(s => parseFloat(byStage[s]?.value) || 0);
     const cur = a.currency || crmCurrency || '₹';
 
     // ── 1. Donut: open deals by stage (ordinal green ramp) ──
@@ -764,7 +768,7 @@ function renderCrmCharts(a) {
     const legendIntEl = document.getElementById('legendInterest');
     if (intEl) {
         const mixMap = {};
-        (a.interestMix || []).forEach(r => { mixMap[r.interest_status] = r.count; });
+        (a.interestMix || []).forEach(r => { mixMap[r.interest_status] = parseInt(r.count, 10) || 0; });
         const items = INTEREST_ORDER.map(i => ({ ...i, value: mixMap[i.key] || 0 }));
         if (items.every(i => i.value === 0)) {
             intEl.style.display = 'none';
@@ -895,8 +899,22 @@ async function loadCrm() {
     }
 }
 
+function parseUtcDate(val) {
+    if (!val) return null;
+    if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+    if (typeof val === 'string') {
+        const str = val.trim();
+        const hasZone = /[Zz]$/.test(str) || /[+-]\d\d:?\d\d$/.test(str);
+        const iso = str.replace(' ', 'T') + (hasZone ? '' : 'Z');
+        const d = new Date(iso);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    return null;
+}
+
 function renderDealCard(deal) {
-    const followupDue = deal.next_followup_at && new Date(deal.next_followup_at + 'Z') <= new Date()
+    const followupDate = parseUtcDate(deal.next_followup_at);
+    const followupDue = followupDate && followupDate <= new Date()
         && !['won', 'lost'].includes(deal.stage);
     const priorityBadge = deal.priority
         ? `<span class="lead-badge ${(PRIORITY_META[deal.priority] || PRIORITY_META.low).cls}">${(PRIORITY_META[deal.priority] || PRIORITY_META.low).label()}</span>`
@@ -931,12 +949,23 @@ async function openDealModal(phone) {
 
     try {
         const { deal, analysis, activities } = await api(`/api/crm/deals/phone/${encodeURIComponent(phone)}`);
-        title.textContent = deal.contact_name || deal.phone;
+        title.textContent = deal.contact_name ? `${deal.contact_name} (${deal.phone})` : deal.phone;
 
-        const followupVal = deal.next_followup_at ? deal.next_followup_at.replace(' ', 'T').slice(0, 16) : '';
+        let followupVal = '';
+        if (deal.next_followup_at) {
+            const dt = parseUtcDate(deal.next_followup_at);
+            if (dt) {
+                const pad = (n) => String(n).padStart(2, '0');
+                followupVal = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+            }
+        }
 
         body.innerHTML = `
             <div class="deal-detail-grid">
+                <div class="form-group">
+                    <label>Contact Name</label>
+                    <input type="text" id="modalDealContactName" value="${escapeHtml(deal.contact_name || '')}" placeholder="Contact name">
+                </div>
                 <div class="form-group">
                     <label>Stage</label>
                     <select id="modalDealStage">
@@ -944,19 +973,19 @@ async function openDealModal(phone) {
             `<option value="${s}" ${deal.stage === s ? 'selected' : ''}>${STAGE_META[s].text}</option>`).join('')}
                     </select>
                     ${deal.ai_suggested_stage && deal.ai_suggested_stage !== deal.stage
-                ? `<p class="form-text">${Icon('brain', 'icon-inline')}AI suggests: <strong>${escapeHtml(deal.ai_suggested_stage)}</strong></p>` : ''}
+                ? `<p class="form-text" style="cursor:pointer;" onclick="document.getElementById('modalDealStage').value = '${escapeHtml(deal.ai_suggested_stage)}'">${Icon('brain', 'icon-inline')}AI suggests: <strong>${escapeHtml(deal.ai_suggested_stage)}</strong> (click to apply)</p>` : ''}
                 </div>
                 <div class="form-group">
                     <label>Deal Value (${escapeHtml(crmCurrency)})</label>
                     <input type="number" id="modalDealValue" value="${parseFloat(deal.deal_value) || 0}" min="0" step="any">
                     ${deal.ai_estimated_value && !parseFloat(deal.deal_value)
-                ? `<p class="form-text">${Icon('brain', 'icon-inline')}AI estimate: ${fmtMoney(deal.ai_estimated_value)}</p>` : ''}
+                ? `<p class="form-text" style="cursor:pointer;" onclick="document.getElementById('modalDealValue').value = '${deal.ai_estimated_value}'">${Icon('brain', 'icon-inline')}AI estimate: ${fmtMoney(deal.ai_estimated_value)} (click to apply)</p>` : ''}
                 </div>
                 <div class="form-group">
                     <label>Product / Service</label>
                     <input type="text" id="modalDealProduct" value="${escapeHtml(deal.product_interest || '')}">
                 </div>
-                <div class="form-group">
+                <div class="form-group" style="grid-column: 1 / -1">
                     <label>Next Follow-up</label>
                     <input type="datetime-local" id="modalDealFollowup" value="${followupVal}">
                 </div>
@@ -1018,20 +1047,29 @@ function closeDealModal() {
 
 async function saveDealFromModal(dealId) {
     try {
+        const followupInput = document.getElementById('modalDealFollowup');
+        let followupAt = null;
+        if (followupInput && followupInput.value) {
+            const localDate = new Date(followupInput.value);
+            if (!isNaN(localDate.getTime())) {
+                followupAt = localDate.toISOString();
+            }
+        }
         await api(`/api/crm/deals/${dealId}`, {
             method: 'PUT',
             body: JSON.stringify({
+                contact_name: document.getElementById('modalDealContactName')?.value.trim() ?? '',
                 stage: document.getElementById('modalDealStage').value,
                 deal_value: document.getElementById('modalDealValue').value,
                 product_interest: document.getElementById('modalDealProduct').value,
-                next_followup_at: document.getElementById('modalDealFollowup').value
-                    ? document.getElementById('modalDealFollowup').value.replace('T', ' ') : null,
+                next_followup_at: followupAt,
                 notes: document.getElementById('modalDealNotes').value
             })
         });
         showToast('Deal updated', 'success');
         closeDealModal();
         loadCrm();
+        loadDashboard().catch(() => {});
     } catch (err) {
         showToast(err.message || 'Failed to update deal', 'error');
     }
@@ -1044,6 +1082,7 @@ async function deleteDealFromModal(dealId) {
         showToast('Deal deleted', 'success');
         closeDealModal();
         loadCrm();
+        loadDashboard().catch(() => {});
     } catch (err) {
         showToast('Failed to delete deal', 'error');
     }
@@ -2857,6 +2896,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (phone) openDealModal(phone);
     });
 
+    document.getElementById('kanbanBoard')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            const card = e.target.closest('[data-action="open-deal"]');
+            if (card) {
+                e.preventDefault();
+                const phone = card.dataset.phone;
+                if (phone) openDealModal(phone);
+            }
+        }
+    });
+
     document.getElementById('dealModalBody')?.addEventListener('click', (e) => {
         const target = e.target.closest('[data-action]');
         if (!target) return;
@@ -2867,6 +2917,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else if (action === 'delete-deal') {
             deleteDealFromModal(id);
         } else if (action === 'add-note') {
+            addNoteFromModal();
+        }
+    });
+
+    document.getElementById('dealModalBody')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target && e.target.id === 'modalNewNote') {
+            e.preventDefault();
             addNoteFromModal();
         }
     });
@@ -3125,6 +3182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('addDealForm').reset();
             document.getElementById('addDealCard').style.display = 'none';
             loadCrm();
+            loadDashboard().catch(() => {});
         } catch (err) {
             showToast(err.message || 'Failed to add deal', 'error');
         }

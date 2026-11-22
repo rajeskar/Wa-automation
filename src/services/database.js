@@ -417,7 +417,15 @@ async function getUserStats(userId) {
         [userId]
     )).total;
 
-    return { messages, messagesThisMonth, contacts, leads, activeRules, openDeals, pipelineValue };
+    return {
+        messages: parseInt(messages, 10) || 0,
+        messagesThisMonth: parseInt(messagesThisMonth, 10) || 0,
+        contacts: parseInt(contacts, 10) || 0,
+        leads: parseInt(leads, 10) || 0,
+        activeRules: parseInt(activeRules, 10) || 0,
+        openDeals: parseInt(openDeals, 10) || 0,
+        pipelineValue: parseFloat(pipelineValue) || 0
+    };
 }
 
 async function getPlatformStats() {
@@ -428,15 +436,28 @@ async function getPlatformStats() {
     const totalMessages = (await queryGet('SELECT COUNT(*) as count FROM messages')).count;
     const totalContacts = (await queryGet('SELECT COUNT(*) as count FROM contacts')).count;
     const totalDeals = (await queryGet('SELECT COUNT(*) as count FROM crm_deals')).count;
-    const signupsByDay = await queryAll(`
+    const rawSignups = await queryAll(`
         SELECT to_char(created_at, 'YYYY-MM-DD') as day, COUNT(*) as count
         FROM users
         WHERE created_at >= CURRENT_TIMESTAMP - INTERVAL '30 days'
         GROUP BY to_char(created_at, 'YYYY-MM-DD')
         ORDER BY day ASC
     `);
+    const signupsByDay = (rawSignups || []).map(r => ({
+        day: r.day,
+        count: parseInt(r.count, 10) || 0
+    }));
 
-    return { totalUsers, activeUsers, pendingUsers, suspendedUsers, totalMessages, totalContacts, totalDeals, signupsByDay };
+    return {
+        totalUsers: parseInt(totalUsers, 10) || 0,
+        activeUsers: parseInt(activeUsers, 10) || 0,
+        pendingUsers: parseInt(pendingUsers, 10) || 0,
+        suspendedUsers: parseInt(suspendedUsers, 10) || 0,
+        totalMessages: parseInt(totalMessages, 10) || 0,
+        totalContacts: parseInt(totalContacts, 10) || 0,
+        totalDeals: parseInt(totalDeals, 10) || 0,
+        signupsByDay
+    };
 }
 
 async function getMonthlyOutgoingCount(userId) {
@@ -1041,23 +1062,40 @@ async function getCrmStats(userId) {
                                           WHERE user_id = $1 AND next_followup_at IS NOT NULL
                                             AND next_followup_at <= CURRENT_TIMESTAMP
                                             AND stage IN ${openStages}`, [userId])).count;
-    return { openDeals, pipelineValue, wonDeals, wonValue, followupsDue };
+    return {
+        openDeals: parseInt(openDeals, 10) || 0,
+        pipelineValue: parseFloat(pipelineValue) || 0,
+        wonDeals: parseInt(wonDeals, 10) || 0,
+        wonValue: parseFloat(wonValue) || 0,
+        followupsDue: parseInt(followupsDue, 10) || 0
+    };
 }
 
 async function getCrmAnalytics(userId) {
-    const stageBreakdown = await queryAll(`
+    const rawStageBreakdown = await queryAll(`
         SELECT stage, COUNT(*) as count, COALESCE(SUM(deal_value), 0) as value
         FROM crm_deals
         WHERE user_id = $1
         GROUP BY stage
     `, [userId]);
-    const interestMix = await queryAll(`
+    const stageBreakdown = (rawStageBreakdown || []).map(r => ({
+        stage: r.stage,
+        count: parseInt(r.count, 10) || 0,
+        value: parseFloat(r.value) || 0
+    }));
+
+    const rawInterestMix = await queryAll(`
         SELECT interest_status, COUNT(*) as count
         FROM lead_analysis
         WHERE user_id = $1
         GROUP BY interest_status
     `, [userId]);
-    const messagesByDay = await queryAll(`
+    const interestMix = (rawInterestMix || []).map(r => ({
+        interest_status: r.interest_status,
+        count: parseInt(r.count, 10) || 0
+    }));
+
+    const rawMessagesByDay = await queryAll(`
         SELECT to_char(created_at, 'YYYY-MM-DD') as day,
                SUM(CASE WHEN direction = 'incoming' THEN 1 ELSE 0 END) as incoming,
                SUM(CASE WHEN direction = 'outgoing' THEN 1 ELSE 0 END) as outgoing
@@ -1066,6 +1104,12 @@ async function getCrmAnalytics(userId) {
         GROUP BY to_char(created_at, 'YYYY-MM-DD')
         ORDER BY day ASC
     `, [userId]);
+    const messagesByDay = (rawMessagesByDay || []).map(r => ({
+        day: r.day,
+        incoming: parseInt(r.incoming, 10) || 0,
+        outgoing: parseInt(r.outgoing, 10) || 0
+    }));
+
     return { stageBreakdown, interestMix, messagesByDay };
 }
 

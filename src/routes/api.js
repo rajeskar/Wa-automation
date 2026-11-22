@@ -1083,6 +1083,10 @@ router.put('/crm/deals/:id', writeLimiter, requireDurableWrite, asyncHandler(asy
         await addCrmActivity(uid, existing.phone, 'stage', `Stage changed: ${existing.stage} → ${fields.stage}`);
     }
 
+    if (fields.contact_name !== undefined && fields.contact_name && fields.contact_name !== existing.contact_name) {
+        await upsertContact(uid, existing.phone, fields.contact_name).catch(() => {});
+    }
+
     res.json({ success: true, data: updated });
 }));
 
